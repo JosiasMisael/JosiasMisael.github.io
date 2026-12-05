@@ -1,0 +1,40 @@
+---
+import Base from '../layouts/Base.astro';
+import Header from '../components/Header.astro';
+import Hero from '../components/Hero.astro';
+import Servicios from '../components/Servicios.astro';
+import Proceso from '../components/Proceso.astro';
+import Contacto from '../components/Contacto.astro';
+import Pie from '../components/Pie.astro';
+import Escaparate from '../components/Escaparate.astro';
+import Integraciones from '../components/Integraciones.astro';
+import Manifiesto from '../components/Manifiesto.astro';
+import Problemas from '../components/Problemas.astro';
+import Aliado from '../components/Aliado.astro';
+import Calculadora from '../components/Calculadora.astro';
+import Armador from '../components/Armador.astro';
+import Preguntas from '../components/Preguntas.astro';
+import FondoGlobal from '../components/FondoGlobal.astro';
+---
+
+<!-- Página de venta: propuesta → problemas que reconoce → qué construyo → cómo se ve → por qué soy su aliado → cómo trabajamos → con qué se conecta → dudas → contacto. -->
+<Base>
+	<!-- Fondo vivo de toda la página: capa fija detrás (z 0); main y pie van en z 1, el encabezado en 40. -->
+	<FondoGlobal />
+	<Header />
+	<main id="inicio" class="relative z-[1]">
+		<Hero />
+		<Manifiesto />
+		<Problemas />
+		<Aliado />
+		<Calculadora />
+		<Servicios />
+		<Escaparate />
+		<Proceso />
+		<Integraciones />
+		<Armador />
+		<Preguntas />
+		<Contacto />
+	</main>
+	<Pie />
+</Base>
