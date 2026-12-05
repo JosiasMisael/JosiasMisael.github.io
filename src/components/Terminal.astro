@@ -1,0 +1,75 @@
+---
+import { terminal } from '../data/site';
+---
+
+<div id="terminal" class="overflow-hidden rounded-[12px] border border-line bg-surface">
+	<div class="flex items-center gap-2 border-b border-line px-4 py-3 font-mono text-[0.78rem] text-dim">
+		<span aria-hidden="true" class="flex gap-1.5">
+			<span class="size-2.5 rounded-full bg-line-hi"></span>
+			<span class="size-2.5 rounded-full bg-line-hi"></span>
+			<span class="size-2.5 rounded-full bg-line-hi"></span>
+		</span>
+		<span class="ml-2">plan-de-crecimiento · su-negocio</span>
+		<span data-estado class="ml-auto min-w-[9ch] text-right text-accent transition-colors duration-200 data-[corriendo]:text-dim">listo</span>
+	</div>
+	<div class="whitespace-nowrap p-5 font-mono text-[13px] leading-[1.95] text-ink">
+		{
+			terminal.map((l) => (
+				<div data-linea class="truncate transition-[translate,opacity] duration-300 ease-out data-[oculta]:-translate-x-2.5 data-[oculta]:opacity-0">
+					<span class={l.ok ? 'text-accent' : 'text-dim'}>{l.pre}</span> {l.texto}
+					{l.nota && <span class="hidden text-dim sm:inline"> · {l.nota}</span>}
+				</div>
+			))
+		}
+		<div aria-hidden="true">
+			<span class="text-dim">$</span>
+			<span data-cursor class="inline-block h-[1.05em] w-[9px] bg-accent align-text-bottom"></span>
+		</div>
+	</div>
+</div>
+
+<script>
+	import { movimientoReducido } from '../data/movimiento';
+	// El pipeline se "ejecuta" línea por línea dos veces y se queda en "listo": no se repite sin fin.
+	// Sin JavaScript todas las líneas quedan visibles; con movimiento reducido solo hay fundidos (global.css).
+	const raiz = document.getElementById('terminal');
+	if (raiz) {
+		const lineas = [...raiz.querySelectorAll<HTMLElement>('[data-linea]')];
+		const estado = raiz.querySelector<HTMLElement>('[data-estado]');
+		const cursor = raiz.querySelector<HTMLElement>('[data-cursor]');
+		const reducido = movimientoReducido();
+		let antes = '';
+		const pausa = 5; // pasos que el resultado queda en pantalla antes de repetir
+		const ciclo = lineas.length + pausa;
+		const total = ciclo + lineas.length; // dos ejecuciones
+		let t = 0;
+		let reloj = 0;
+		const pintar = () => {
+			const fase = t % ciclo;
+			lineas.forEach((l, i) => l.toggleAttribute('data-oculta', i >= fase));
+			const corriendo = fase < lineas.length;
+			const texto = corriendo ? 'en curso…' : 'listo';
+			if (estado && texto !== antes) {
+				estado.textContent = texto;
+				estado.toggleAttribute('data-corriendo', corriendo);
+				// Al terminar, el "listo" se enfoca: marca el momento de éxito en vez de cambiar en seco.
+				if (!corriendo && antes && !reducido) {
+					estado.animate([{ opacity: 0, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0px)' }], {
+						duration: 220,
+						easing: 'cubic-bezier(0.23, 1, 0.32, 1)'
+					});
+				}
+				antes = texto;
+			}
+			if (t >= total) {
+				window.clearInterval(reloj);
+				// Terminado: el cursor parpadea como una terminal real esperando la siguiente orden.
+				cursor?.classList.add('parpadea');
+			}
+			t++;
+		};
+		pintar();
+		// Arranca cuando el terminal termina de entrar en el hero.
+		window.setTimeout(() => (reloj = window.setInterval(pintar, 650)), 900);
+	}
+</script>

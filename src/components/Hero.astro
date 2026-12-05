@@ -1,0 +1,55 @@
+---
+import { sitio } from '../data/site';
+import Boton from './Boton.astro';
+import Terminal from './Terminal.astro';
+
+// Protagonista: el título entra por grupos de palabras, con huecos que se acortan (120 → 90 ms) para leerse como una ola.
+// "a la medida" va junto para que el renglón no quede partido en "Software a / la medida".
+const palabras = [
+	{ t: 'Su aliado', d: 100 },
+	{ t: 'para', d: 220 }
+];
+---
+
+<!-- El fondo (plano de datos 3D) es la capa global FondoGlobal: aquí va a intensidad plena. -->
+<div class="relative overflow-hidden" data-fondo="pleno">
+	<section class="relative mx-auto grid max-w-[1280px] items-center gap-x-14 gap-y-12 px-6 pb-[clamp(64px,9vw,128px)] pt-[clamp(56px,8vw,112px)] lg:grid-cols-[1.05fr_1fr]">
+		<div class="flex min-w-0 flex-col" data-fondo-texto>
+			<!-- Antetítulo: mono 13px en minúsculas, mostaza, con una línea fina de 24px a la izquierda. -->
+			<p class="entra flex items-center gap-3 font-mono text-[13px] lowercase text-mostaza [--dur:500ms] [--y:8px]">
+				<span aria-hidden="true" class="h-px w-6 bg-mostaza"></span>
+				software a la medida · {sitio.lugar}
+			</p>
+			<h1 class="mt-6 text-balance font-display text-[clamp(2.25rem,4.4vw,50px)] font-medium leading-[1.06] tracking-[-0.02em]">
+				{
+					palabras.map((p) => (
+						<>
+							<span class="entra inline-block whitespace-nowrap [--dur:700ms] [--y:22px]" style={`--d:${p.d}ms`}>
+								{p.t}
+							</span>{' '}
+						</>
+					))
+				}
+				<span class="enfoca frase-clave [--d:340ms] [--dur:800ms]">hacer crecer</span>{' '}
+				<span class="entra inline-block [--d:460ms] [--dur:700ms] [--y:18px]">su negocio.</span>
+			</h1>
+			<p class="entra mt-6 max-w-[34rem] text-pretty text-[17px] leading-[1.55] text-muted [--d:480ms] [--y:12px]">
+				Diseño y construyo la tecnología a la medida que su negocio necesita para vender más y operar mejor
+				—sistemas, sitios web, apps e integraciones— y me quedo a su lado mientras crece.
+			</p>
+			<div class="entra mt-8 flex flex-wrap items-center gap-3 [--d:560ms] [--y:10px]">
+				<Boton href="#contacto" variante="primario">Solicite su propuesta</Boton>
+				<Boton href="#aliado" variante="texto">Cómo lo acompaño</Boton>
+			</div>
+			<p class="entra mt-6 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px] text-dim [--d:640ms] [--y:8px]">
+				<svg aria-hidden="true" viewBox="0 0 16 16" class="size-4 shrink-0 text-accent"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+				<span>Ingeniero colegiado · CIG 24011</span>
+				<span aria-hidden="true">·</span>
+				<span>{sitio.experiencia}</span>
+			</p>
+		</div>
+		<div class="entra min-w-0 [--d:420ms] [--dur:800ms] [--s:0.98] [--y:24px]">
+			<Terminal />
+		</div>
+	</section>
+</div>

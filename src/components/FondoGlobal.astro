@@ -1,0 +1,706 @@
+---
+// Fondo global de la página: un "plano de datos" en perspectiva sobre el que la cámara vuela mientras se baja.
+// Una malla de líneas finas que ondula despacio, nodos petróleo, y de vez en cuando un arco que une dos nodos
+// con un paquete que viaja por él. Es una sola capa fija (position: fixed) detrás de todo el contenido.
+//
+// Intensidad por sección: cada sección declara data-fondo="pleno|tenue|minimo" y la capa interpola su
+// opacidad según lo que cruza el centro de la pantalla (nunca salta). En "minimo" no se lanzan arcos.
+//
+// Sin degradados ni brillos: el desvanecimiento es por opacidad de cada vértice (fondo, bordes, lado izquierdo
+// y caja del titular del hero). Decorativo: aria-hidden, sin eventos de puntero.
+// Respaldo (sin JS / sin WebGL / contexto perdido): el mismo plano como SVG estático de líneas finas.
+
+const VB = { w: 1440, h: 820 };
+const fuga = { x: 1060, y: 300 };
+const xEn = (bx: number, y: number) => fuga.x + (bx - fuga.x) * ((y - fuga.y) / (VB.h - fuga.y));
+const longitudinales = Array.from({ length: 27 }, (_, i) => -900 + i * 160)
+	.map((bx) => {
+		const xMedio = xEn(bx, VB.h * 0.7);
+		const o = Math.max(0, Math.min(1, (xMedio - 560) / 600));
+		return { bx, o: +(0.08 + o * 0.42).toFixed(3) };
+	})
+	.filter((l) => l.o > 0.09);
+const transversales = Array.from({ length: 11 }, (_, k) => {
+	const f = (k + 1) / 11;
+	const y = fuga.y + (VB.h - fuga.y) * f * f;
+	return { y: +y.toFixed(1), o: +(0.1 + f * 0.32).toFixed(3) };
+});
+const inicioY = transversales[2].y;
+const nodosSvg = [
+	[16, 9],
+	[19, 6],
+	[14, 7],
+	[21, 9],
+	[17, 4],
+	[22, 6]
+]
+	.map(([i, k]) => {
+		const l = longitudinales.find((x) => x.bx === -900 + i * 160);
+		const t = transversales[k];
+		if (!l || !t) return null;
+		return { x: +xEn(l.bx, t.y).toFixed(1), y: t.y, r: +(1.6 + (k / 10) * 1.8).toFixed(2) };
+	})
+	.filter(Boolean) as { x: number; y: number; r: number }[];
+---
+
+<div class="fondo-global" aria-hidden="true" data-fondo-global>
+	<svg class="fondo-global__svg" viewBox={`0 0 ${VB.w} ${VB.h}`} preserveAspectRatio="xMaxYMax slice" fill="none">
+		<g stroke="var(--color-line-hi)" stroke-width="1" vector-effect="non-scaling-stroke">
+			{
+				longitudinales.map((l) => (
+					<line x1={xEn(l.bx, inicioY)} y1={inicioY} x2={l.bx} y2={VB.h} stroke-opacity={l.o} vector-effect="non-scaling-stroke" />
+				))
+			}
+			{
+				transversales.slice(2).map((t) => (
+					<line x1={Math.max(xEn(-200, t.y), 700)} y1={t.y} x2={VB.w} y2={t.y} stroke-opacity={t.o} vector-effect="non-scaling-stroke" />
+				))
+			}
+		</g>
+		<g fill="var(--color-accent)">{nodosSvg.map((n) => <circle cx={n.x} cy={n.y} r={n.r} />)}</g>
+	</svg>
+	<canvas class="fondo-global__lienzo"></canvas>
+</div>
+
+<style>
+	/* Capa fija detrás de todo: <main> y el pie van en z-index 1, el encabezado en 40. */
+	.fondo-global {
+		position: fixed;
+		inset: 0;
+		/* lvh: la barra de direcciones del móvil no cambia el tamaño del lienzo al hacer scroll. */
+		height: 100lvh;
+		z-index: 0;
+		pointer-events: none;
+		contain: strict;
+	}
+	.fondo-global__svg,
+	.fondo-global__lienzo {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
+	.fondo-global__lienzo {
+		opacity: 0;
+		transition: opacity 1.4s var(--ease-out);
+	}
+	/* El respaldo sigue la intensidad de la sección (la variable la escribe el script; sin JS queda a media luz). */
+	.fondo-global__svg {
+		opacity: var(--fondo-int, 0.5);
+		transition: opacity 0.6s var(--ease-out);
+	}
+	.fondo-global[data-listo] .fondo-global__lienzo {
+		opacity: 1;
+	}
+	.fondo-global[data-listo] .fondo-global__svg {
+		opacity: 0;
+	}
+</style>
+
+<script>
+	import { scroll } from 'motion';
+	import { movimientoReducido } from '../data/movimiento';
+
+	const raiz = document.querySelector<HTMLElement>('[data-fondo-global]');
+
+	// ── Intensidad por sección ───────────────────────────────────────────────
+	// malla = opacidad de la malla; nodo = nodos, anillos y paquetes; arco = arcos (0 = no se lanzan).
+	const NIVELES = {
+		pleno: { malla: 1, nodo: 1, arco: 1 },
+		tenue: { malla: 0.4, nodo: 0.7, arco: 0.6 },
+		minimo: { malla: 0.17, nodo: 0.32, arco: 0 }
+	} as const;
+	type Nivel = keyof typeof NIVELES;
+	const intensidad = { malla: 1, nodo: 1, arco: 1 }; // objetivo según el scroll (el bucle lo suaviza)
+
+	type Tramo = { y0: number; y1: number; n: Nivel };
+	let tramos: Tramo[] = [];
+	const medirTramos = () => {
+		const sy = window.scrollY;
+		tramos = [...document.querySelectorAll<HTMLElement>('[data-fondo="pleno"],[data-fondo="tenue"],[data-fondo="minimo"]')].map((el) => {
+			const r = el.getBoundingClientRect();
+			return { y0: r.top + sy, y1: r.bottom + sy, n: el.dataset.fondo as Nivel };
+		});
+	};
+	const nivelEn = (y: number): Nivel => {
+		for (const t of tramos) if (y >= t.y0 && y < t.y1) return t.n;
+		if (tramos.length && y < tramos[0].y0) return tramos[0].n;
+		return 'minimo'; // pie de página (opaco) y cualquier hueco al final
+	};
+	// Promedio de 9 muestras alrededor del centro de la pantalla: al cruzar un borde la intensidad pasa
+	// gradualmente de un nivel al otro a lo largo de ~70% del alto de la pantalla.
+	const calcularIntensidad = () => {
+		const h = window.innerHeight;
+		const c = window.scrollY + h / 2;
+		let m = 0, n = 0, a = 0;
+		const N = 9;
+		for (let i = 0; i < N; i++) {
+			const v = NIVELES[nivelEn(c + (i / (N - 1) - 0.5) * h * 0.7)];
+			m += v.malla; n += v.nodo; a += v.arco;
+		}
+		intensidad.malla = m / N;
+		intensidad.nodo = n / N;
+		intensidad.arco = a / N;
+		raiz?.style.setProperty('--fondo-int', (0.25 + intensidad.malla * 0.75).toFixed(3));
+	};
+
+	if (raiz) {
+		medirTramos();
+		calcularIntensidad();
+		// Acordeones, carga de fuentes, cambios de ancho: se vuelven a medir los tramos.
+		let pend = 0;
+		new ResizeObserver(() => {
+			cancelAnimationFrame(pend);
+			pend = requestAnimationFrame(() => (medirTramos(), calcularIntensidad()));
+		}).observe(document.body);
+	}
+
+	const hayWebGL = (() => {
+		try {
+			const c = document.createElement('canvas');
+			return !!(c.getContext('webgl2') || c.getContext('webgl'));
+		} catch {
+			return false;
+		}
+	})();
+
+	// Sin WebGL el respaldo sigue la intensidad con el scroll nativo (Lenis lo mueve).
+	if (raiz && !hayWebGL) scroll(() => calcularIntensidad());
+
+	if (raiz && hayWebGL) {
+		// Arranca después del primer pintado, cuando el hilo esté libre; mientras tanto se ve el respaldo SVG.
+		const arrancar = () => iniciar(raiz).catch(() => raiz.removeAttribute('data-listo'));
+		const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => void);
+		const programar = () => (ric ? ric(arrancar, { timeout: 1200 }) : setTimeout(arrancar, 300));
+		if (document.readyState === 'complete') setTimeout(programar, 300);
+		else window.addEventListener('load', () => setTimeout(programar, 300), { once: true });
+	}
+
+	// Onda en coordenadas de mundo: la malla se reacomoda bajo la cámara (vuelo infinito) sin que se note,
+	// y nodos, arcos y paquetes se asientan sobre la misma superficie.
+	const ONDA_GLSL = /* glsl */ `
+		uniform float uFase;
+		float onda(vec2 p, float t) {
+			t += uFase;
+			return 0.34 * sin(p.x * 0.30 + t * 0.35)
+			     + 0.24 * sin(p.y * 0.42 - t * 0.27)
+			     + 0.12 * sin((p.x + p.y) * 0.63 + t * 0.21);
+		}
+	`;
+
+	// Desvanecido común: por distancia a la cámara, por el lado izquierdo de la pantalla y por la caja del titular.
+	const FADE_GLSL = /* glsl */ `
+		uniform float uLejos;
+		uniform float uLejosK;     // acorta la distancia visible fuera del hero: horizonte limpio detrás del texto
+		uniform vec2 uBordeX;
+		uniform float uMinLado;
+		uniform vec4 uTexto;
+		uniform float uMinimo;
+		float desvanecer(vec4 mv, vec4 clip) {
+			float d = -mv.z;
+			float L = uLejos * uLejosK;
+			float fondo = 1.0 - smoothstep(L * 0.45, L, d);
+			vec2 ndc = clip.xy / clip.w;
+			float lado = mix(uMinLado, 1.0, smoothstep(uBordeX.x, uBordeX.y, ndc.x));
+			vec2 fuera = max(uTexto.xy - ndc, ndc - uTexto.zw);
+			float texto = mix(uMinimo, 1.0, smoothstep(0.0, 0.18, max(fuera.x, fuera.y)));
+			return fondo * min(lado, texto);
+		}
+	`;
+
+	// Vértice sobre la onda, en mundo.
+	const POS_GLSL = /* glsl */ `
+		vec4 wp = modelMatrix * vec4(position, 1.0);
+		wp.y += onda(wp.xz, uTiempo);
+		vec4 mv = viewMatrix * wp;
+		gl_Position = projectionMatrix * mv;
+	`;
+
+	const azar = (semilla: number) => () => {
+		semilla = (semilla * 1664525 + 1013904223) >>> 0;
+		return semilla / 4294967296;
+	};
+	const easeOut = (x: number) => 1 - Math.pow(1 - x, 3);
+	const easeInOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+	const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+
+	async function iniciar(raiz: HTMLElement) {
+		const THREE = await import('three');
+		const lienzo = raiz.querySelector('canvas')!;
+		const estilo = getComputedStyle(document.documentElement);
+		// Los shaders escriben el color tal cual: hex sRGB sin linealizar.
+		const color = (v: string, resp: string) =>
+			new THREE.Color().setStyle((estilo.getPropertyValue(v) || resp).trim(), THREE.LinearSRGBColorSpace);
+		const cLinea = color('--color-line-hi', '#3a4656');
+		const cAcento = color('--color-accent', '#5cc2b0');
+
+		const movil = () => window.innerWidth < 768;
+		const esMovil = movil();
+		const quieto = movimientoReducido();
+
+		const renderer = new THREE.WebGLRenderer({ canvas: lienzo, alpha: true, antialias: true, powerPreference: 'low-power' });
+		renderer.setClearColor(0x000000, 0);
+		let topeDpr = esMovil ? 1.5 : 2;
+		const dpr = () => Math.min(window.devicePixelRatio || 1, topeDpr);
+		renderer.setPixelRatio(dpr());
+
+		const escena = new THREE.Scene();
+		const camara = new THREE.PerspectiveCamera(esMovil ? 58 : 42, 1, 0.1, 80);
+
+		const uniformesComunes = {
+			uTiempo: { value: 0 },
+			uFase: { value: 0 },
+			uLejos: { value: 40 },
+			uLejosK: { value: 1 },
+			uBordeX: { value: new THREE.Vector2(-0.6, 0.3) },
+			uMinLado: { value: 0.4 },
+			uTexto: { value: new THREE.Vector4(-9, -9, -9, -9) },
+			uMinimo: { value: 0.08 }
+		};
+		const uMalla = { value: 1 };
+		const uNodo = { value: 1 };
+
+		// Cámara en reposo (inicio de la página). En móvil sube: plano más cenital y celdas más chicas.
+		const base = esMovil ? new THREE.Vector3(1.5, 6.5, 8) : new THREE.Vector3(1.5, 3.1, 8.5);
+		const mira = esMovil ? new THREE.Vector3(2.5, -1.5, -4) : new THREE.Vector3(4.5, -0.4, -6);
+		const dirBase = mira.clone().sub(base);
+		// Distancia que recorre la cámara de arriba abajo de la página.
+		const RECORRIDO = esMovil ? 34 : 46;
+
+		// ── Malla: un parche alrededor del punto que mira la cámara; se reacomoda por celdas enteras ──
+		const paso = esMovil ? 1.25 : 1;
+		const seg = esMovil ? 0.8 : 0.5;
+		const RX = 24, RZ0 = -30, RZ1 = 22;
+		const pos: number[] = [];
+		const linea = (ax: number, az: number, bx: number, bz: number) => {
+			const n = Math.ceil(Math.hypot(bx - ax, bz - az) / seg);
+			for (let i = 0; i < n; i++) {
+				const t0 = i / n, t1 = (i + 1) / n;
+				pos.push(ax + (bx - ax) * t0, 0, az + (bz - az) * t0, ax + (bx - ax) * t1, 0, az + (bz - az) * t1);
+			}
+		};
+		const kx = Math.ceil(RX / paso);
+		for (let k = Math.floor(RZ0 / paso); k <= Math.ceil(RZ1 / paso); k++) linea(-kx * paso, k * paso, kx * paso, k * paso);
+		for (let k = -kx; k <= kx; k++) linea(k * paso, Math.floor(RZ0 / paso) * paso, k * paso, Math.ceil(RZ1 / paso) * paso);
+		const geoMalla = new THREE.BufferGeometry();
+		geoMalla.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+		const matMalla = new THREE.ShaderMaterial({
+			transparent: true,
+			depthWrite: false,
+			uniforms: { ...uniformesComunes, uColor: { value: cLinea }, uOpacidad: { value: 0.95 }, uMedioX: { value: kx * paso }, uInt: uMalla },
+			vertexShader: /* glsl */ `
+				uniform float uTiempo; uniform float uMedioX;
+				varying float vA;
+				${ONDA_GLSL}
+				${FADE_GLSL}
+				void main() {
+					${POS_GLSL}
+					float borde = 1.0 - smoothstep(uMedioX * 0.7, uMedioX, abs(position.x));
+					vA = desvanecer(mv, gl_Position) * borde;
+				}
+			`,
+			fragmentShader: /* glsl */ `
+				uniform vec3 uColor; uniform float uOpacidad; uniform float uInt;
+				varying float vA;
+				void main() { gl_FragColor = vec4(uColor, vA * uOpacidad * uInt); }
+			`
+		});
+		const malla = new THREE.LineSegments(geoMalla, matMalla);
+		malla.frustumCulled = false;
+		escena.add(malla);
+
+		// ── Puntos (nodos, anillos, paquetes): disco o anillo plano, borde nítido ──
+		const shaderPunto = (anillo: boolean, tam: number) =>
+			new THREE.ShaderMaterial({
+				transparent: true,
+				depthWrite: false,
+				uniforms: { ...uniformesComunes, uColor: { value: cAcento }, uTam: { value: tam }, uDpr: { value: dpr() }, uInt: uNodo },
+				vertexShader: /* glsl */ `
+					uniform float uTiempo; uniform float uTam; uniform float uDpr; uniform float uInt;
+					attribute float aAlfa;
+					varying float vA;
+					${ONDA_GLSL}
+					${FADE_GLSL}
+					void main() {
+						${POS_GLSL}
+						gl_PointSize = clamp(uTam * uDpr * (9.0 / -mv.z), 2.0 * uDpr, uTam * uDpr * 1.4);
+						vA = aAlfa * uInt * max(desvanecer(mv, gl_Position), 0.18);
+					}
+				`,
+				fragmentShader: /* glsl */ `
+					uniform vec3 uColor;
+					varying float vA;
+					void main() {
+						float r = length(gl_PointCoord - 0.5) * 2.0;
+						float aa = fwidth(r);
+						${
+							anillo
+								? 'float m = (1.0 - smoothstep(1.0 - aa, 1.0, r)) * smoothstep(0.78 - aa, 0.78, r);'
+								: 'float m = 1.0 - smoothstep(1.0 - aa, 1.0, r);'
+						}
+						if (m * vA < 0.01) discard;
+						gl_FragColor = vec4(uColor, m * vA);
+					}
+				`
+			});
+
+		// ── Cámara ──────────────────────────────────────────────────────────────
+		// p = progreso de toda la página (0–1); h = progreso del hero (sube y se inclina al salir del hero).
+		const objetivo = new THREE.Vector3();
+		const dir = new THREE.Vector3();
+		let px = 0, py = 0, tx = 0, ty = 0, progreso = 0, progHero = 0;
+		const ponerCamara = (cam: InstanceType<typeof THREE.PerspectiveCamera>, t: number, p: number, h: number) => {
+			const deriva = quieto ? 0 : 1;
+			// Deriva lateral amplia a lo largo de la página + vaivén lento en el tiempo + paralaje del puntero.
+			cam.position.set(
+				base.x + Math.sin(p * Math.PI * 1.3) * 3.2 + Math.sin(t * 0.07) * 0.6 * deriva + px * 0.45,
+				base.y + h * 1.4 + Math.sin(p * Math.PI * 2) * 0.45 + Math.sin(t * 0.05 + 1) * 0.2 * deriva - py * 0.25,
+				base.z - p * RECORRIDO - h * 1.2
+			);
+			// Giro lento del plano (guiñada de la cámara) que acompaña el recorrido.
+			const giro = Math.sin(p * Math.PI * 1.15) * 0.3;
+			dir.copy(dirBase).applyAxisAngle(THREE.Object3D.DEFAULT_UP, giro);
+			objetivo.copy(cam.position).add(dir);
+			objetivo.x += px * 0.6;
+			objetivo.y += -py * 0.3 - h * 2.2 - h * 1.4;
+			cam.lookAt(objetivo);
+			cam.updateMatrixWorld();
+		};
+
+		// ── Nodos: repartidos a lo largo de todo el recorrido ──
+		// Los que se ven al cargar respetan el hero: a la derecha del titular y fuera de la terminal (opaca).
+		const r = azar(20261204);
+		const nodos: { x: number; z: number }[] = [];
+		const X0 = -14, X1 = 26, Z0 = base.z - RECORRIDO - 38, Z1 = base.z - 4;
+		const nNodos = Math.round((X1 - X0) * (Z1 - Z0) * (esMovil ? 0.016 : 0.021));
+		const camTmp = new THREE.PerspectiveCamera(camara.fov, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 80);
+		ponerCamara(camTmp, 0, 0, 0);
+		const sy0 = window.scrollY;
+		const rectDoc = (el: Element | null | undefined) => {
+			const b = el?.getBoundingClientRect();
+			return b ? { left: b.left, right: b.right, top: b.top + sy0, bottom: b.bottom + sy0 } : null;
+		};
+		const term = rectDoc(document.getElementById('terminal'));
+		const textoEl = document.querySelector('[data-fondo-texto]');
+		const texto = rectDoc(textoEl);
+		const W = window.innerWidth, H = window.innerHeight;
+		const v = new THREE.Vector3();
+		let intentos = 0;
+		while (nodos.length < nNodos && intentos++ < 30000) {
+			const x = Math.round((X0 + r() * (X1 - X0)) / paso) * paso;
+			const z = Math.round((Z0 + r() * (Z1 - Z0)) / paso) * paso;
+			if (nodos.some((n) => Math.hypot(n.x - x, n.z - z) < 2.6)) continue;
+			v.set(x, 0, z).project(camTmp);
+			const dist = Math.hypot(x - camTmp.position.x, z - camTmp.position.z);
+			const alInicio = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 && dist < 34;
+			if (alInicio) {
+				if (Math.abs(v.x) > 0.96 || v.y > 0.9 || v.y < -0.96 || dist > 26) continue;
+				const sx = ((v.x + 1) / 2) * W;
+				const sy = ((1 - v.y) / 2) * H;
+				if (term && sx > term.left - 12 && sx < term.right + 12 && sy > term.top - 12 && sy < term.bottom + 12) continue;
+				if (!esMovil && v.x < -0.3) continue;
+				if (texto && sx > texto.left - 24 && sx < texto.right + 24 && sy > texto.top - 24 && sy < texto.bottom + (esMovil ? 4 : 24)) continue;
+			}
+			nodos.push({ x, z });
+		}
+		const geoNodos = new THREE.BufferGeometry();
+		geoNodos.setAttribute('position', new THREE.Float32BufferAttribute(nodos.flatMap((n) => [n.x, 0, n.z]), 3));
+		geoNodos.setAttribute('aAlfa', new THREE.Float32BufferAttribute(nodos.map(() => 0.95), 1));
+		const puntosNodos = new THREE.Points(geoNodos, shaderPunto(false, 5.5));
+		puntosNodos.frustumCulled = false;
+		escena.add(puntosNodos);
+
+		// ── Arcos: 2 ranuras reutilizables; trazado y borrado en el fragment shader ──
+		const PUNTOS_ARCO = 48;
+		type Ranura = {
+			geo: InstanceType<typeof THREE.BufferGeometry>;
+			mat: InstanceType<typeof THREE.ShaderMaterial>;
+			a: { x: number; z: number };
+			b: { x: number; z: number };
+			alto: number;
+			inicio: number;
+			activa: boolean;
+		};
+		const ranuras: Ranura[] = [];
+		for (let s = 0; s < 2; s++) {
+			const geo = new THREE.BufferGeometry();
+			geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PUNTOS_ARCO * 3), 3));
+			geo.setAttribute('aT', new THREE.Float32BufferAttribute(Array.from({ length: PUNTOS_ARCO }, (_, i) => i / (PUNTOS_ARCO - 1)), 1));
+			const mat = new THREE.ShaderMaterial({
+				transparent: true,
+				depthWrite: false,
+				uniforms: { ...uniformesComunes, uColor: { value: cAcento }, uCabeza: { value: 0 }, uCola: { value: 0 }, uOpacidad: { value: 0 } },
+				vertexShader: /* glsl */ `
+					uniform float uTiempo;
+					attribute float aT;
+					varying float vT; varying float vA;
+					${ONDA_GLSL}
+					${FADE_GLSL}
+					void main() {
+						${POS_GLSL}
+						vT = aT;
+						vA = max(desvanecer(mv, gl_Position), 0.18);
+					}
+				`,
+				fragmentShader: /* glsl */ `
+					uniform vec3 uColor; uniform float uCabeza; uniform float uCola; uniform float uOpacidad;
+					varying float vT; varying float vA;
+					void main() {
+						if (vT > uCabeza || vT < uCola) discard;
+						gl_FragColor = vec4(uColor, vA * uOpacidad);
+					}
+				`
+			});
+			const l = new THREE.Line(geo, mat);
+			l.frustumCulled = false;
+			escena.add(l);
+			ranuras.push({ geo, mat, a: nodos[0], b: nodos[1], alto: 1, inicio: 0, activa: false });
+		}
+
+		const geoPaq = new THREE.BufferGeometry();
+		geoPaq.setAttribute('position', new THREE.BufferAttribute(new Float32Array(2 * 3), 3));
+		geoPaq.setAttribute('aAlfa', new THREE.BufferAttribute(new Float32Array(2), 1));
+		const paquetes = new THREE.Points(geoPaq, shaderPunto(false, 4.5));
+		paquetes.frustumCulled = false;
+		escena.add(paquetes);
+		const geoAni = new THREE.BufferGeometry();
+		geoAni.setAttribute('position', new THREE.BufferAttribute(new Float32Array(4 * 3), 3));
+		geoAni.setAttribute('aAlfa', new THREE.BufferAttribute(new Float32Array(4), 1));
+		const anillos = new THREE.Points(geoAni, shaderPunto(true, 13));
+		anillos.frustumCulled = false;
+		escena.add(anillos);
+
+		// Intensidad suavizada (la que se ve); la objetivo viene del scroll.
+		const vista = { malla: intensidad.malla, nodo: intensidad.nodo, arco: intensidad.arco };
+
+		// Nodos que se ven ahora y no caen sobre el titular del hero (ni, en escritorio, en la columna de texto).
+		const enPantalla = () => {
+			const u = uniformesComunes.uTexto.value;
+			return nodos.filter((n) => {
+				const d = Math.hypot(n.x - camara.position.x, n.z - camara.position.z);
+				if (d > uniformesComunes.uLejos.value * 0.6) return false;
+				v.set(n.x, 0, n.z).project(camara);
+				if (v.z > 1 || Math.abs(v.x) > 0.88 || v.y < -0.88 || v.y > 0.75) return false;
+				if (!esMovil && v.x < -0.2) return false;
+				if (v.x > u.x - 0.05 && v.x < u.z + 0.05 && v.y > u.y - 0.05 && v.y < u.w + 0.05) return false;
+				return true;
+			});
+		};
+
+		const DUR = 3.1;
+		let proxima = 0.8;
+		let turno = 0;
+		const lanzar = (s: Ranura, t: number) => {
+			const ocupados = new Set(ranuras.filter((o) => o.activa).flatMap((o) => [o.a, o.b]));
+			const libres = enPantalla().filter((n) => !ocupados.has(n));
+			let a: (typeof nodos)[number] | undefined;
+			let cand: typeof nodos = [];
+			for (let k = 0; k < 8 && !cand.length; k++) {
+				a = libres[Math.floor(r() * libres.length)];
+				if (!a) return;
+				const o = a;
+				cand = libres.filter((n) => {
+					const d = Math.hypot(n.x - o.x, n.z - o.z);
+					return n !== o && d > 3 && d < 7.5 && Math.abs(n.x - o.x) > Math.abs(n.z - o.z) * 1.3;
+				});
+			}
+			if (!a || !cand.length) return;
+			const b = cand[Math.floor(r() * cand.length)];
+			s.a = a; s.b = b; s.alto = 0.25 + Math.abs(b.x - a.x) * 0.1; s.inicio = t; s.activa = true;
+			const arr = s.geo.getAttribute('position') as InstanceType<typeof THREE.BufferAttribute>;
+			for (let i = 0; i < PUNTOS_ARCO; i++) {
+				const u = i / (PUNTOS_ARCO - 1);
+				arr.setXYZ(i, a.x + (b.x - a.x) * u, Math.sin(Math.PI * u) * s.alto, a.z + (b.z - a.z) * u);
+			}
+			arr.needsUpdate = true;
+		};
+
+		const actualizarArcos = (t: number) => {
+			if (t >= proxima) {
+				const s = ranuras[turno % 2];
+				// En secciones densas ("minimo") no se lanzan arcos: nada cruza detrás de las tarjetas.
+				if (!s.activa && intensidad.arco > 0.15) lanzar(s, t);
+				turno++;
+				proxima = t + 1.5 + r() * 1.6;
+			}
+			const k = vista.arco;
+			const pP = geoPaq.getAttribute('position') as InstanceType<typeof THREE.BufferAttribute>;
+			const aP = geoPaq.getAttribute('aAlfa') as InstanceType<typeof THREE.BufferAttribute>;
+			const pA = geoAni.getAttribute('position') as InstanceType<typeof THREE.BufferAttribute>;
+			const aA = geoAni.getAttribute('aAlfa') as InstanceType<typeof THREE.BufferAttribute>;
+			ranuras.forEach((s, i) => {
+				const e = t - s.inicio;
+				if (!s.activa || e > DUR) {
+					s.activa = false;
+					s.mat.uniforms.uOpacidad.value = 0;
+					aP.setX(i, 0); aA.setX(i * 2, 0); aA.setX(i * 2 + 1, 0);
+					return;
+				}
+				// 0–1.0 s se traza · 0.35–2.1 s viaja el paquete · 2.0–2.9 s se borra desde el origen.
+				const cabeza = easeOut(clamp01(e / 1.0));
+				const viaje = easeInOut(clamp01((e - 0.35) / 1.75));
+				const cola = easeOut(clamp01((e - 2.0) / 0.9));
+				s.mat.uniforms.uCabeza.value = cabeza;
+				s.mat.uniforms.uCola.value = cola;
+				s.mat.uniforms.uOpacidad.value = 0.75 * k * (1 - clamp01((e - 2.6) / 0.5));
+				const x = s.a.x + (s.b.x - s.a.x) * viaje;
+				const z = s.a.z + (s.b.z - s.a.z) * viaje;
+				pP.setXYZ(i, x, Math.sin(Math.PI * viaje) * s.alto, z);
+				// Paquetes y anillos usan uNodo (ya atenuado): aquí sólo se reparte el peso del arco.
+				const ka = k / Math.max(0.2, vista.nodo);
+				aP.setX(i, e > 0.35 && e < 2.15 ? Math.min(1, ka) : 0);
+				pA.setXYZ(i * 2, s.a.x, 0, s.a.z);
+				pA.setXYZ(i * 2 + 1, s.b.x, 0, s.b.z);
+				aA.setX(i * 2, Math.min(1, ka) * 0.7 * clamp01(e / 0.3) * (1 - clamp01((e - 2.0) / 0.8)));
+				aA.setX(i * 2 + 1, Math.min(1, ka) * 0.7 * clamp01((e - 2.05) / 0.25) * (1 - clamp01((e - 2.6) / 0.5)));
+			});
+			pP.needsUpdate = aP.needsUpdate = pA.needsUpdate = aA.needsUpdate = true;
+		};
+
+		// ── Puntero (sólo escritorio con mouse) ──
+		const finoQ = window.matchMedia('(hover: hover) and (pointer: fine)');
+		if (finoQ.matches && !esMovil && !quieto) {
+			window.addEventListener(
+				'pointermove',
+				(ev: PointerEvent) => {
+					tx = (ev.clientX / window.innerWidth) * 2 - 1;
+					ty = (ev.clientY / window.innerHeight) * 2 - 1;
+				},
+				{ passive: true }
+			);
+		}
+
+		// Caja del titular del hero en NDC de la pantalla: ahí la malla casi desaparece. Se mueve con el scroll.
+		const cajaTexto = () => {
+			const tr = textoEl?.getBoundingClientRect();
+			const u = uniformesComunes.uTexto.value;
+			if (!tr || tr.bottom < -40) return u.set(-9, -9, -9, -9);
+			const w = window.innerWidth, h = window.innerHeight;
+			const nx = (x: number) => (x / w) * 2 - 1;
+			const ny = (y: number) => 1 - (y / h) * 2;
+			u.set(nx(tr.left - 16), ny(tr.bottom + 16), nx(tr.right + 16), ny(tr.top - 16));
+		};
+
+		const ajustarEncuadre = () => {
+			const w = raiz.clientWidth, h = raiz.clientHeight;
+			if (!w || !h) return;
+			renderer.setSize(w, h, false);
+			camara.aspect = w / h;
+			camara.fov = movil() ? 58 : 42;
+			camara.updateProjectionMatrix();
+			const u = uniformesComunes;
+			u.uMinLado.value = movil() ? 1 : 0.4;
+			u.uMinimo.value = movil() ? 0.3 : 0.08;
+			cajaTexto();
+		};
+		ajustarEncuadre();
+		const ro = new ResizeObserver(() => {
+			ajustarEncuadre();
+			if (!corriendo) pedirCuadro();
+		});
+		ro.observe(raiz);
+
+		// ── Bucle: ≤60 fps (30 en móvil), pausa con la pestaña oculta, guardia de rendimiento ──
+		const t0 = performance.now();
+		let corriendo = false;
+		let raf = 0;
+		let ultimo = 0;
+		let previo = 0;
+		let estatico = quieto;
+		let muestras: number[] = [];
+		let rebajado = false;
+		const intervalo = esMovil ? 1000 / 30 : 1000 / 60;
+
+		function dibujar(ahora: number, dt: number) {
+			const t = (ahora - t0) / 1000;
+			uniformesComunes.uTiempo.value = quieto ? 4 : t;
+			uniformesComunes.uFase.value = progreso * 7;
+			// Intensidad: se acerca al objetivo con una curva suave (≈0.5 s); nunca salta.
+			const f = dt > 0 ? 1 - Math.exp(-dt * 4.5) : 1;
+			vista.malla += (intensidad.malla - vista.malla) * f;
+			vista.nodo += (intensidad.nodo - vista.nodo) * f;
+			vista.arco += (intensidad.arco - vista.arco) * f;
+			uMalla.value = vista.malla;
+			uniformesComunes.uLejosK.value = 0.68 + 0.32 * clamp01((vista.malla - 0.17) / 0.83);
+			uNodo.value = vista.nodo;
+			px += (tx - px) * 0.04;
+			py += (ty - py) * 0.04;
+			ponerCamara(camara, t, progreso, progHero);
+			// La malla sigue al punto que mira la cámara, por celdas enteras (la onda está en mundo: no se nota).
+			const cx = camara.position.x + dir.x * 1.1;
+			const cz = camara.position.z + dir.z * 1.1;
+			malla.position.set(Math.round(cx / paso) * paso, 0, Math.round(cz / paso) * paso);
+			if (!quieto) actualizarArcos(t);
+			renderer.render(escena, camara);
+		}
+		function cuadro(ahora: number) {
+			if (!corriendo) return;
+			raf = requestAnimationFrame(cuadro);
+			const dt = ahora - ultimo;
+			if (dt < intervalo - 2) return;
+			if (ultimo && muestras.length < 60) {
+				muestras.push(dt);
+				if (muestras.length === 60) {
+					const prom = muestras.reduce((a, b) => a + b, 0) / muestras.length;
+					// < ~20 fps: un cuadro quieto se ve mejor que saltos. < ~40 fps: primero baja la resolución.
+					if (prom > 50) {
+						estatico = true;
+						detener();
+					} else if (prom > (esMovil ? 40 : 25) && !rebajado) {
+						rebajado = true;
+						topeDpr = 1;
+						renderer.setPixelRatio(dpr());
+						ajustarEncuadre();
+						muestras = [];
+					}
+				}
+			}
+			const dts = ultimo ? Math.min(0.1, (ahora - ultimo) / 1000) : 0;
+			ultimo = ahora;
+			dibujar(ahora, dts);
+		}
+		function seguir() {
+			if (corriendo || estatico || document.hidden) return;
+			corriendo = true;
+			ultimo = 0;
+			raf = requestAnimationFrame(cuadro);
+		}
+		function detener() {
+			corriendo = false;
+			cancelAnimationFrame(raf);
+		}
+		// Modo quieto (equipo lento): un cuadro por cambio de scroll, agrupado por frame.
+		let pedido = 0;
+		function pedirCuadro() {
+			if (pedido) return;
+			pedido = requestAnimationFrame((ahora) => {
+				pedido = 0;
+				dibujar(ahora, previo ? Math.min(0.1, (ahora - previo) / 1000) : 1);
+				previo = ahora;
+			});
+		}
+		document.addEventListener('visibilitychange', () => (document.hidden ? detener() : seguir()));
+
+		// Scroll nativo (Lenis lo mueve) vía Motion: progreso de toda la página.
+		const hero = document.querySelector<HTMLElement>('[data-fondo="pleno"]');
+		scroll((p: number) => {
+			progreso = p;
+			progHero = hero ? clamp01(window.scrollY / Math.max(1, hero.offsetHeight)) : 0;
+			calcularIntensidad();
+			cajaTexto();
+			if (!corriendo) pedirCuadro();
+		});
+
+		lienzo.addEventListener('webglcontextlost', (e) => {
+			e.preventDefault();
+			detener();
+			estatico = true;
+			raiz.removeAttribute('data-listo');
+		});
+
+		progHero = hero ? clamp01(window.scrollY / Math.max(1, hero.offsetHeight)) : 0;
+		dibujar(performance.now(), 0);
+		raiz.setAttribute('data-listo', '');
+		seguir();
+	}
+</script>
