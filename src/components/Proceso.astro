@@ -1,0 +1,783 @@
+---
+import Seccion from './Seccion.astro';
+
+// Las cinco etapas del trabajo con un cliente.
+const pasos = [
+	{ titulo: 'Entender su negocio', texto: 'Conversamos sobre sus metas, sus clientes y cómo opera hoy. Primero el negocio, después la tecnología.' },
+	{ titulo: 'Plan de crecimiento', texto: 'Le propongo qué conviene hacer primero para crecer, con etapas, plazos y costo por escrito.' },
+	{ titulo: 'Construir por etapas', texto: 'Avances que usted ve y prueba en cada etapa, sin esperar meses.' },
+	{ titulo: 'Lanzar y medir', texto: 'Lo ponemos en marcha y medimos lo que importa: ventas, tiempos y clientes atendidos.' },
+	{ titulo: 'Crecer juntos', texto: 'Revisamos los resultados con usted y decidimos el siguiente paso. Su crecimiento es el proyecto.' }
+];
+
+// Diagrama isométrico: cuatro placas apiladas. Se dibujan en su posición "abierta" (separadas);
+// --junta es lo que cada placa se desplaza para quedar apilada y --asiento cuánto baja al final.
+const CX = 300; // centro horizontal
+const HW = 105; // media diagonal horizontal de la cara superior
+const HH = 60.6; // media diagonal vertical (HW · tan 30°)
+const T = 13; // grosor
+// Todas las capas del diagrama comparten este viewBox (el contenedor HTML guarda la misma proporción).
+const VB_H = 480;
+const VB = `0 30 600 ${VB_H}`;
+
+const placa = (cy: number) => ({
+	cara: `M${CX} ${cy - HH}L${CX + HW} ${cy}L${CX} ${cy + HH}L${CX - HW} ${cy}Z`,
+	borde: `M${CX} ${cy - HH * 0.8}L${CX + HW * 0.8} ${cy}L${CX} ${cy + HH * 0.8}L${CX - HW * 0.8} ${cy}Z`,
+	izq: `M${CX - HW} ${cy}L${CX} ${cy + HH}L${CX} ${cy + HH + T}L${CX - HW} ${cy + T}Z`,
+	der: `M${CX} ${cy + HH}L${CX + HW} ${cy}L${CX + HW} ${cy + T}L${CX} ${cy + HH + T}Z`,
+	// Proyección de un plano 2D sobre la cara superior.
+	plano: `matrix(0.866 0.5 -0.866 0.5 ${CX} ${cy})`
+});
+
+// Iconos de trazo, dibujados en 2D (±26) y proyectados sobre la cara de cada placa.
+const iconos: Record<string, string[]> = {
+	op: ['M-22 -8H22L18 -20H-18Z', 'M-18 -8V20H18V-8', 'M-5 20V6H5V20', 'M-11 -8V-2M0 -8V-2M11 -8V-2'],
+	sw: ['M-10 -14L-22 0L-10 14', 'M10 -14L22 0L10 14', 'M5 -19L-5 19'],
+	pipe: ['M0 -22L18 -15V0C18 12 9 19 0 23C-9 19 -18 12 -18 0V-15Z', 'M-8 0L-2 6L9 -6'],
+	nube: ['M-15 14H15A9 9 0 0 0 16 -4A13 13 0 0 0 -9 -7A11 11 0 0 0 -15 14Z']
+};
+
+// Orden de dibujo: de abajo hacia arriba. "abre" = tramo del recorrido en que se separa (la de arriba va primero:
+// es la protagonista del paso 1); los tiempos no son uniformes a propósito.
+const capas = [
+	{ id: 'nube', n: '04', nombre: 'CRECIMIENTO', largo: '', sub: ['MEDIR · MEJORAR · ESCALAR'], cy: 418, lado: 'izq', junta: -123, abre: ['-3%', '22%'], t: 60 },
+	{ id: 'pipe', n: '03', nombre: 'CALIDAD', largo: ' Y SEGURIDAD', sub: ['PROBADO ANTES DE USARSE'], cy: 316, lado: 'der', junta: -41, abre: ['2%', '24%'], t: 150 },
+	{ id: 'sw', n: '02', nombre: 'SOLUCIÓN', largo: ' A LA MEDIDA', sub: ['HECHA PARA SU PROCESO'], cy: 214, lado: 'izq', junta: 41, abre: ['0%', '23%'], t: 110 },
+	{ id: 'op', n: '01', nombre: 'SU NEGOCIO', largo: '', sub: ['METAS · EQUIPO · CLIENTES'], cy: 112, lado: 'der', junta: 123, abre: ['-6%', '20%'], t: 0 }
+].map((c) => ({ ...c, g: placa(c.cy), asiento: Math.round(c.junta * 0.22) }));
+---
+
+<Seccion
+	id="como-trabajo"
+	titulo="Cómo crecemos juntos"
+	resalta="juntos"
+	texto="Un camino claro desde la primera conversación hasta los resultados, y después, el siguiente paso."
+	intensidad="tenue"
+>
+	<div class="proceso" data-proceso>
+		<div class="pista">
+			<div class="fijo">
+				<ol class="pasos">
+					{
+						pasos.map((p, i) => (
+							<li class="paso" style={`--r0:${i * 20}%;--r1:${(i + 1) * 20}%`}>
+								<span class="riel" aria-hidden="true">
+									<span class="riel-lleno" />
+								</span>
+								<div class="paso-txt">
+									<div class="flex items-baseline gap-3">
+										<span class="font-mono text-[0.78rem] text-accent">{String(i + 1).padStart(2, '0')}</span>
+										<h3 class="font-sans text-lg font-semibold leading-snug">{p.titulo}</h3>
+									</div>
+									<p class="text-pretty pl-[2.1rem] text-[0.95rem] leading-relaxed text-muted">{p.texto}</p>
+								</div>
+							</li>
+						))
+					}
+				</ol>
+
+				<figure class="panel">
+					<span class="cruz" style="top:10px;left:10px" aria-hidden="true" />
+					<span class="cruz" style="top:10px;right:10px" aria-hidden="true" />
+					<span class="cruz" style="bottom:10px;left:10px" aria-hidden="true" />
+					<span class="cruz" style="bottom:10px;right:10px" aria-hidden="true" />
+
+					<div class="panel-cab" aria-hidden="true">
+						<span>FIG. 01 · DE LA IDEA AL CRECIMIENTO</span>
+						<span>REV 2026</span>
+					</div>
+
+					<div class="lienzo">
+					<div
+						class="diagrama"
+						role="img"
+						aria-label="Diagrama en capas, de arriba abajo: su operación, el software a la medida, un pipeline seguro con pruebas, seguridad y despliegue, y la nube (AWS, GCP o DigitalOcean)."
+					>
+						<!-- Guías punteadas entre placas (detrás de todo). -->
+						<svg class="guias absolute inset-0 size-full" viewBox={VB} aria-hidden="true">
+							<path
+								d={`M${CX - HW} ${112 + T}V418M${CX + HW} ${112 + T}V418M${CX} ${112 + HH + T}V${418 + HH}`}
+								fill="none"
+								stroke="var(--color-line-hi)"
+								stroke-dasharray="3 5"
+							/>
+						</svg>
+
+						{/* Cada placa es una capa HTML con su propio <svg>: el transform se aplica al div (Chrome lo compone
+						    en la GPU) y no a un <g> interno (que obliga a recalcular y repintar el SVG en cada cuadro).
+						    Los desplazamientos van en % del alto de la capa, que es el alto del viewBox. */}
+						{
+							capas.map((c) => (
+								<div
+									class={`abre asienta capa-${c.id} absolute inset-0`}
+									style={`--junta:calc(${c.junta} / ${VB_H} * 100%);--asiento:calc(${c.asiento} / ${VB_H} * 100%);--a0:${c.abre[0]};--a1:${c.abre[1]};--t:${c.t}ms`}
+								>
+									<svg class="absolute inset-0 size-full" viewBox={VB} aria-hidden="true">
+										{/* Placa base */}
+										<g stroke="var(--color-line-hi)" stroke-width="1.25" stroke-linejoin="round">
+											<path d={c.g.izq} style="fill: color-mix(in oklab, var(--color-line) 70%, var(--color-surface))" />
+											<path d={c.g.der} style="fill: var(--color-line-hi)" />
+											<path d={c.g.cara} fill="var(--color-surface)" />
+											<path d={c.g.borde} fill="none" stroke="var(--color-line)" />
+										</g>
+										<g transform={c.g.plano} fill="none" stroke="var(--color-dim)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+											{iconos[c.id].map((d) => (
+												<path d={d} vector-effect="non-scaling-stroke" />
+											))}
+										</g>
+
+										{/* Capa encendida: se superpone y solo cambia su opacidad. */}
+										<g class={`luz luz-${c.id}`} style="--off:0">
+											<g stroke="var(--color-accent)" stroke-width="1.25" stroke-linejoin="round" fill="none">
+												<path d={c.g.izq} />
+												<path d={c.g.der} />
+												<path d={c.g.cara} fill="var(--color-accent)" fill-opacity="0.07" />
+												<path d={c.g.borde} stroke-opacity="0.35" />
+											</g>
+											<g transform={c.g.plano} fill="none" stroke="var(--color-accent)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+												{iconos[c.id].map((d) => (
+													<path d={d} vector-effect="non-scaling-stroke" />
+												))}
+											</g>
+										</g>
+
+										{/* Anotación con línea guía. */}
+										<g class="nota">
+											<g class={`luz luz-${c.id}`} style="--off:0.5">
+												{c.lado === 'izq' ? (
+													<>
+														<path d={`M12 ${c.cy}H${CX - HW - 6}`} stroke="var(--color-line-hi)" fill="none" />
+														<circle cx={CX - HW} cy={c.cy} r="2.5" fill="var(--color-accent)" />
+														<text x="12" y={c.cy - 9} class="rot">
+															<tspan fill="var(--color-accent)">{c.n}</tspan> {c.nombre}
+															<tspan class="largo">{c.largo}</tspan>
+														</text>
+														{c.sub.map((s, k) => (
+															<text x="12" y={c.cy + 18 + k * 14} class="rot-sub">
+																{s}
+															</text>
+														))}
+													</>
+												) : (
+													<>
+														<path d={`M${CX + HW + 6} ${c.cy}H588`} stroke="var(--color-line-hi)" fill="none" />
+														<circle cx={CX + HW} cy={c.cy} r="2.5" fill="var(--color-accent)" />
+														<text x="588" y={c.cy - 9} text-anchor="end" class="rot">
+															<tspan fill="var(--color-accent)">{c.n}</tspan> {c.nombre}
+															<tspan class="largo">{c.largo}</tspan>
+														</text>
+														{c.sub.map((s, k) => (
+															<text x="588" y={c.cy + 18 + k * 14} text-anchor="end" class="rot-sub">
+																{s}
+															</text>
+														))}
+													</>
+												)}
+											</g>
+										</g>
+									</svg>
+								</div>
+							))
+						}
+					</div>
+					</div>
+
+					<div class="panel-pie" aria-hidden="true">
+						<span class="flex gap-[0.6em]">
+							ETAPA
+							<span class="cuenta">
+								{pasos.map((_, i) => <span style={`--r0:${i * 20}%;--r1:${(i + 1) * 20}%`}>{String(i + 1).padStart(2, '0')}</span>)}
+							</span>
+							/ 05
+						</span>
+						<span class="flex items-center gap-2"><span class="cuadro" />EN CURSO</span>
+					</div>
+				</figure>
+			</div>
+		</div>
+	</div>
+</Seccion>
+
+<style>
+	/* ---------- Disposición base (sin JS, móvil y pantallas bajas): todo en flujo, estado final. ---------- */
+	.proceso {
+		/* Alto del bloque fijo y su distancia al borde superior cuando queda "pegado". */
+		--alto: 36rem;
+		--tope: max(5.5rem, calc((100vh - var(--alto)) / 2));
+	}
+	.fijo {
+		display: grid;
+		gap: 2.5rem;
+	}
+	.panel {
+		order: -1; /* en móvil el diagrama va antes que la lista */
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		margin: 0;
+		padding: 2.4rem 0.75rem 1.25rem;
+		border: 1px dashed var(--color-line-hi);
+		background-color: color-mix(in oklab, var(--color-surface) 55%, var(--color-bg));
+		background-image:
+			linear-gradient(color-mix(in oklab, var(--color-line) 55%, transparent) 1px, transparent 1px),
+			linear-gradient(90deg, color-mix(in oklab, var(--color-line) 55%, transparent) 1px, transparent 1px);
+		background-size: 28px 28px;
+		background-position: -1px -1px;
+	}
+	.cruz {
+		position: absolute;
+		width: 11px;
+		height: 11px;
+		background:
+			linear-gradient(var(--color-dim), var(--color-dim)) center / 100% 1px no-repeat,
+			linear-gradient(var(--color-dim), var(--color-dim)) center / 1px 100% no-repeat;
+		opacity: 0.7;
+	}
+	.panel-cab,
+	.panel-pie {
+		position: absolute;
+		inset-inline: 30px;
+		display: flex;
+		justify-content: space-between;
+		gap: 1rem;
+		font-family: var(--font-mono);
+		font-size: 0.62rem;
+		letter-spacing: 0.04em;
+		white-space: nowrap;
+		color: var(--color-dim);
+	}
+	.panel-cab {
+		top: 0.9rem;
+	}
+	.panel-pie {
+		bottom: 0.85rem;
+		display: none; /* en móvil no hay recorrido por etapas: el contador no aporta */
+	}
+	.cuadro {
+		width: 7px;
+		height: 7px;
+		background: var(--color-accent);
+	}
+	.cuenta {
+		display: inline-grid;
+		color: var(--color-ink);
+	}
+	.cuenta > span {
+		grid-area: 1 / 1;
+		opacity: 0;
+	}
+	.cuenta > span:last-child {
+		opacity: 1;
+	}
+	.diagrama {
+		position: relative;
+		width: 100%;
+		aspect-ratio: 600 / 480; /* = viewBox: así los % de las capas equivalen a unidades del viewBox */
+	}
+	.diagrama svg {
+		display: block;
+		overflow: visible;
+	}
+	.rot {
+		font-family: var(--font-mono);
+		font-size: 18px;
+		letter-spacing: 0.02em;
+		fill: var(--color-ink);
+	}
+	.rot-sub,
+	.largo {
+		display: none;
+	}
+	.rot-sub {
+		font-family: var(--font-mono);
+		font-size: 10.5px;
+		letter-spacing: 0.04em;
+		fill: var(--color-dim);
+	}
+
+	.pasos {
+		display: flex;
+		flex-direction: column;
+	}
+	.paso {
+		position: relative;
+		padding: 0.85rem 0 0.85rem 1.4rem;
+	}
+	.riel {
+		position: absolute;
+		inset: 0 auto 0 0;
+		width: 2px;
+		background: var(--color-line);
+	}
+	.riel-lleno {
+		position: absolute;
+		inset: 0;
+		background: var(--color-accent);
+		transform-origin: top center;
+	}
+	.paso-txt {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+
+	@media (min-width: 768px) {
+		.fijo {
+			grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+			align-items: center;
+			gap: 3rem;
+		}
+		.panel {
+			order: 0;
+			padding: 2.8rem 1rem 2.6rem;
+		}
+		.panel-cab,
+		.panel-pie {
+			font-size: 0.68rem;
+			letter-spacing: 0.08em;
+		}
+		.panel-pie {
+			display: flex;
+		}
+		.rot {
+			font-size: 12px;
+		}
+		.rot-sub {
+			display: inline;
+		}
+		.largo {
+			display: inline;
+		}
+	}
+
+	/* ---------- Escritorio con JS: la lista y el diagrama quedan fijos mientras se recorre la pista. ---------- */
+	@media (min-width: 768px) and (min-height: 720px) {
+		:global(.js) .pista {
+			height: calc(var(--alto) + 190vh);
+		}
+		:global(.js) .fijo {
+			position: sticky;
+			top: var(--tope);
+			height: var(--alto);
+		}
+		:global(.js) .panel {
+			height: 100%;
+			justify-content: center;
+		}
+		/* El lienzo ocupa el alto libre del panel; el diagrama cabe dentro sin perder la proporción 600/480. */
+		:global(.js) .lienzo {
+			flex: 1;
+			min-height: 0;
+			container-type: size;
+			display: grid;
+			place-items: center;
+		}
+		:global(.js) .diagrama {
+			width: min(100%, 100cqh * 600 / 480);
+		}
+	}
+
+	/* ---------- Estados por atributo (móvil con inView y escritorio sin animation-timeline). ---------- */
+	/* Estado previo: placas apiladas, sin anotaciones. Solo si hay JS y no se pidió menos movimiento. */
+	@media all /* sin-preferencia */ {
+		:global(.js:not(.sin-animar)) .proceso:not([data-visto]) .abre {
+			transform: translateY(var(--junta));
+		}
+		:global(.js:not(.sin-animar)) .proceso:not([data-visto]) .nota,
+		:global(.js:not(.sin-animar)) .proceso:not([data-visto]) .guias {
+			opacity: 0;
+		}
+	}
+	/* La misma capa abre (transform) y asienta (translate): dos propiedades componibles, una sola capa de GPU. */
+	.abre {
+		transition:
+			transform 1.1s var(--ease-out) var(--t),
+			translate 0.9s var(--ease-in-out);
+	}
+	.nota,
+	.guias {
+		transition: opacity 0.5s ease-out calc(var(--t, 0ms) + 250ms);
+	}
+	@media all /* sin-preferencia */ {
+		.proceso[data-paso='4'] .asienta {
+			translate: 0 var(--asiento);
+		}
+	}
+	.proceso[data-paso='4'] .guias {
+		opacity: 0;
+	}
+
+	/* Sin JS se ve todo encendido (estado final). Con JS, cada capa se enciende cuando le toca. */
+	:global(.js) .luz {
+		opacity: var(--off);
+	}
+	.luz {
+		transition: opacity 0.45s ease;
+	}
+	.proceso[data-luz~='op'] .luz-op,
+	.proceso[data-luz~='sw'] .luz-sw,
+	.proceso[data-luz~='pipe'] .luz-pipe,
+	.proceso[data-luz~='nube'] .luz-nube {
+		opacity: 1;
+	}
+
+	.paso-txt {
+		transition: opacity 0.35s ease;
+	}
+	.proceso[data-paso] .paso:not([data-activo]) .paso-txt {
+		opacity: 0.5;
+	}
+	:global(.js:not(.sin-animar)) .riel-lleno {
+		transform: scaleY(0);
+	}
+	.riel-lleno {
+		transition: transform 0.6s var(--ease-out);
+	}
+	:global(.js) .paso[data-hecho] .riel-lleno {
+		transform: scaleY(1);
+	}
+	/* Respaldo (sin animation-timeline): el número sube como un odómetro en vez de cambiar en seco. */
+	.proceso[data-paso] .cuenta > span {
+		opacity: 0;
+		transform: translateY(0.35em);
+		transition:
+			opacity 200ms ease,
+			transform 200ms var(--ease-out);
+	}
+	.proceso[data-paso] .cuenta > span[data-activo] {
+		opacity: 1;
+		transform: none;
+	}
+	@media (prefers-reduced-motion: reduce) and (max-width: 0px) {
+		.proceso[data-paso] .cuenta > span {
+			transform: none;
+		}
+	}
+
+	/* ---------- Escritorio con animation-timeline: todo lo mueve el scroll, sin JS de por medio. ---------- */
+	@supports (animation-timeline: view()) {
+		@media (min-width: 768px) and (min-height: 720px) {
+			/* La línea de tiempo empieza cuando el bloque se fija y termina cuando se suelta. */
+			:global(.js) .pista {
+				view-timeline: --proceso block;
+				view-timeline-inset: var(--tope) calc(100vh - var(--tope) - var(--alto));
+			}
+
+			/* Placas: se separan al empezar (la de arriba primero) y se asientan en el último paso. */
+			:global(.js) .abre {
+				animation-name: proc-abre, proc-asienta;
+				animation-timing-function: var(--ease-in-out);
+				animation-fill-mode: both;
+				animation-range:
+					contain var(--a0) contain var(--a1),
+					contain 82% contain 96%;
+			}
+			:global(.js) .nota {
+				animation-name: proc-aparece;
+				animation-timing-function: linear;
+				animation-fill-mode: both;
+				animation-range: contain calc(var(--a0) + 8%) contain var(--a1);
+			}
+			:global(.js) .guias {
+				animation-name: proc-guias;
+				animation-timing-function: linear;
+				animation-fill-mode: both;
+				animation-range: contain 0% contain 100%;
+			}
+
+			/* Capas encendidas según la etapa. */
+			:global(.js) .luz {
+				animation-timing-function: linear;
+				animation-fill-mode: both;
+				animation-range: contain 0% contain 100%;
+			}
+			:global(.js) .luz-op {
+				animation-name: proc-luz-op;
+			}
+			:global(.js) .luz-sw {
+				animation-name: proc-luz-sw;
+			}
+			:global(.js) .luz-pipe {
+				animation-name: proc-luz-pipe;
+			}
+			:global(.js) .luz-nube {
+				animation-name: proc-luz-nube;
+			}
+
+			/* Etapas: cada una ocupa un quinto del recorrido. */
+			:global(.js) .paso-txt {
+				--dim: 0.5;
+			}
+			:global(.js) .paso-txt,
+			:global(.js) .cuenta > span {
+				animation-name: proc-paso;
+				animation-timing-function: linear;
+				animation-fill-mode: both;
+				animation-range: contain var(--r0) contain var(--r1);
+			}
+			:global(.js) .cuenta > span {
+				--dim: 0;
+			}
+			:global(.js) .paso:first-child .paso-txt,
+			:global(.js) .cuenta > span:first-child {
+				animation-name: proc-paso-primero;
+			}
+			:global(.js) .paso:last-child .paso-txt,
+			:global(.js) .cuenta > span:last-child {
+				animation-name: proc-paso-ultimo;
+			}
+			:global(.js) .riel-lleno {
+				animation-name: proc-riel;
+				animation-timing-function: linear;
+				animation-fill-mode: both;
+				animation-range: contain var(--r0) contain var(--r1);
+			}
+
+			/* La línea de tiempo va en su propia regla, más específica: así ningún minificador la funde en el
+			   atajo "animation" (Chrome no la acepta ahí y descartaría la declaración entera). */
+			:global(.js) .pista .abre,
+			:global(.js) .pista .asienta,
+			:global(.js) .pista .nota,
+			:global(.js) .pista .guias,
+			:global(.js) .pista .luz,
+			:global(.js) .pista .paso-txt,
+			:global(.js) .pista .cuenta > span,
+			:global(.js) .pista .riel-lleno {
+				animation-duration: auto;
+				animation-timeline: --proceso;
+			}
+
+			/* Movimiento reducido: el diagrama queda abierto y quieto; solo cambian luces y opacidades. */
+			@media (prefers-reduced-motion: reduce) and (max-width: 0px) {
+				:global(.js) .abre,
+				:global(.js) .asienta,
+				:global(.js) .nota {
+					animation-name: none;
+				}
+			}
+		}
+	}
+
+	@keyframes proc-abre {
+		from {
+			transform: translateY(var(--junta));
+		}
+		to {
+			transform: none;
+		}
+	}
+	@keyframes proc-asienta {
+		to {
+			translate: 0 var(--asiento);
+		}
+	}
+	@keyframes proc-aparece {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+	@keyframes proc-guias {
+		0%,
+		4% {
+			opacity: 0;
+		}
+		20%,
+		80% {
+			opacity: 1;
+		}
+		88%,
+		100% {
+			opacity: 0;
+		}
+	}
+	@keyframes proc-luz-op {
+		0% {
+			opacity: var(--off);
+		}
+		2%,
+		37% {
+			opacity: 1;
+		}
+		41%,
+		81% {
+			opacity: var(--off);
+		}
+		85%,
+		100% {
+			opacity: 1;
+		}
+	}
+	@keyframes proc-luz-sw {
+		0%,
+		38% {
+			opacity: var(--off);
+		}
+		42%,
+		58% {
+			opacity: 1;
+		}
+		62%,
+		81% {
+			opacity: var(--off);
+		}
+		85%,
+		100% {
+			opacity: 1;
+		}
+	}
+	@keyframes proc-luz-pipe {
+		0%,
+		58% {
+			opacity: var(--off);
+		}
+		62%,
+		100% {
+			opacity: 1;
+		}
+	}
+	/* La nube se enciende un instante después del pipeline: el despliegue "baja" hasta ella. */
+	@keyframes proc-luz-nube {
+		0%,
+		61% {
+			opacity: var(--off);
+		}
+		66%,
+		100% {
+			opacity: 1;
+		}
+	}
+	@keyframes proc-paso {
+		0% {
+			opacity: var(--dim);
+		}
+		15%,
+		85% {
+			opacity: 1;
+		}
+		100% {
+			opacity: var(--dim);
+		}
+	}
+	@keyframes proc-paso-primero {
+		0%,
+		85% {
+			opacity: 1;
+		}
+		100% {
+			opacity: var(--dim);
+		}
+	}
+	@keyframes proc-paso-ultimo {
+		0% {
+			opacity: var(--dim);
+		}
+		15%,
+		100% {
+			opacity: 1;
+		}
+	}
+	@keyframes proc-riel {
+		from {
+			transform: scaleY(0);
+		}
+		to {
+			transform: scaleY(1);
+		}
+	}
+</style>
+
+<script>
+	import { movimientoReducido } from '../data/movimiento';
+	import { inView } from 'motion';
+
+	// Respaldo del recorrido: en escritorio sin animation-timeline (Firefox, Safari antiguo) se calcula la etapa
+	// con el scroll y se marca con atributos; en móvil el diagrama se abre una vez al entrar en pantalla.
+	const raiz = document.querySelector<HTMLElement>('[data-proceso]');
+	if (raiz) {
+		const pista = raiz.querySelector<HTMLElement>('.pista')!;
+		const fijo = raiz.querySelector<HTMLElement>('.fijo')!;
+		const panel = raiz.querySelector<HTMLElement>('.panel')!;
+		const pasos = [...raiz.querySelectorAll<HTMLElement>('.paso')];
+		const cuenta = [...raiz.querySelectorAll<HTMLElement>('.cuenta > span')];
+		const reducido = movimientoReducido();
+		const soporta = window.CSS?.supports?.('animation-timeline: view()') ?? false;
+		const mqFijo = window.matchMedia('(min-width: 768px) and (min-height: 720px)');
+		// Qué capas se encienden en cada etapa.
+		const LUCES = ['op', 'op', 'sw', 'pipe nube', 'op sw pipe nube'];
+
+		const marcar = (n: number) => {
+			raiz.dataset.paso = String(n);
+			raiz.dataset.luz = LUCES[n];
+			pasos.forEach((p, i) => {
+				p.toggleAttribute('data-activo', i === n);
+				p.toggleAttribute('data-hecho', i <= n);
+			});
+			cuenta.forEach((c, i) => c.toggleAttribute('data-activo', i === n));
+		};
+
+		let quitar: Array<() => void> = [];
+		const modo = () => {
+			quitar.forEach((f) => f());
+			quitar = [];
+			for (const a of ['data-paso', 'data-luz', 'data-visto']) raiz.removeAttribute(a);
+			pasos.forEach((p) => (p.removeAttribute('data-activo'), p.removeAttribute('data-hecho')));
+			cuenta.forEach((c) => c.removeAttribute('data-activo'));
+
+			if (mqFijo.matches) {
+				if (soporta) return; // El CSS lo hace todo con el scroll.
+				let previo = -1;
+				let pendiente = false;
+				const leer = () => {
+					pendiente = false;
+					const r = pista.getBoundingClientRect();
+					const tope = parseFloat(getComputedStyle(fijo).top) || 88;
+					const p = (tope - r.top) / Math.max(1, r.height - fijo.offsetHeight);
+					raiz.toggleAttribute('data-visto', p > -0.08);
+					const n = Math.min(4, Math.max(0, Math.floor(p * 5)));
+					if (n !== previo) {
+						previo = n;
+						marcar(n);
+					}
+				};
+				const alScroll = () => {
+					if (!pendiente) {
+						pendiente = true;
+						requestAnimationFrame(leer);
+					}
+				};
+				window.addEventListener('scroll', alScroll, { passive: true });
+				leer();
+				quitar.push(() => window.removeEventListener('scroll', alScroll));
+			} else {
+				// Una sola vez: el diagrama se abre y, cuando las placas llegan, se encienden todas.
+				const fin = inView(
+					panel,
+					() => {
+						raiz.toggleAttribute('data-visto', true);
+						window.setTimeout(() => (raiz.dataset.luz = LUCES[4]), reducido ? 0 : 700);
+						fin();
+					},
+					{ amount: 0.35 }
+				);
+				quitar.push(fin);
+				pasos.forEach((p) => {
+					const finPaso = inView(
+						p,
+						() => {
+							p.toggleAttribute('data-hecho', true);
+							finPaso();
+						},
+						{ amount: 0.8 }
+					);
+					quitar.push(finPaso);
+				});
+			}
+		};
+
+		modo();
+		mqFijo.addEventListener('change', modo);
+	}
+</script>
