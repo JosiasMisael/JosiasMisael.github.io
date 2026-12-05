@@ -1,0 +1,293 @@
+---
+// Preguntas frecuentes: acordeón nativo (<details>/<summary>), funciona sin JS.
+// - `name="preguntas"` hace el acordeón exclusivo (uno abierto a la vez) donde el navegador lo soporta;
+//   donde no, cada pregunta se abre por separado (mejora progresiva).
+// - La altura se anima con ::details-content + interpolate-size (Chrome 131+). Sin soporte, abre al instante.
+// - El mismo texto alimenta el JSON-LD FAQPage para buscadores.
+// `todo`: el dato debe confirmarlo Josías; se emite como comentario HTML junto a la respuesta.
+const preguntas: { p: string; r: string; todo?: string }[] = [
+	{
+		p: '¿Cuánto cuesta un proyecto?',
+		r: 'Depende del alcance: no cuesta lo mismo automatizar un reporte que construir un sistema completo. Después de una primera conversación, sin compromiso, le envío una propuesta por escrito con el alcance, las etapas y el costo cerrado de cada etapa. Usted sabe cuánto va a invertir antes de que empiece cualquier trabajo.'
+	},
+	{
+		p: '¿Cuánto tiempo toma?',
+		r: 'Depende de lo que necesite construir. Trabajo por etapas cortas y, al final de cada una, usted recibe algo que puede ver y probar. Por eso una primera versión útil suele estar lista bastante antes que el sistema completo. Los plazos de cada etapa van escritos en la propuesta.',
+		todo: 'rangos de tiempo típicos (p. ej. primera versión en X semanas)'
+	},
+	{
+		p: '¿Qué pasa después de la entrega?',
+		r: 'Ahí empieza la parte más importante. Medimos cómo funciona en su día a día, atiendo ajustes y soporte, y planeamos juntos las siguientes mejoras a medida que su negocio crece: más canales de venta, más automatización, nuevas sucursales.',
+		todo: 'modalidades de soporte que ofrece (por horas, mensual, etc.)'
+	},
+	{
+		p: '¿Necesito saber de tecnología?',
+		r: 'No. Usted conoce su negocio; yo me encargo de la parte técnica. Le explico cada decisión en términos de costo, tiempo y beneficio, y las tomamos juntos.'
+	},
+	{
+		p: '¿Trabaja con empresas fuera de Guatemala?',
+		r: 'Trabajo de forma remota: nos comunicamos por videollamada, correo o WhatsApp, y usted sigue el avance del proyecto desde donde esté.',
+		todo: 'si atiende clientes fuera de Guatemala, en qué países/zonas horarias y cómo factura'
+	},
+	{
+		p: '¿Puede mejorar un sistema que ya tengo?',
+		r: 'Sí. Primero reviso cómo está construido y qué le está fallando hoy; después lo modernizo por etapas, sin detener su operación. No hace falta tirar todo y empezar de cero.'
+	}
+];
+
+const jsonLd = {
+	'@context': 'https://schema.org',
+	'@type': 'FAQPage',
+	mainEntity: preguntas.map(({ p, r }) => ({
+		'@type': 'Question',
+		name: p,
+		acceptedAnswer: { '@type': 'Answer', text: r }
+	}))
+};
+---
+
+<section id="preguntas" data-fondo="tenue" class="border-t border-line">
+	<div class="mx-auto grid max-w-[1120px] gap-10 px-6 py-[clamp(64px,9vw,120px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+		<aside class="lateral">
+			<div class="reveal flex flex-col gap-4">
+				<h2 class="text-balance font-display text-[clamp(2rem,3.8vw,2.9rem)] font-medium leading-[1.08] tracking-[-0.02em]">
+					Preguntas <span class="resalta">frecuentes</span>
+				</h2>
+				<span aria-hidden="true" class="linea-scroll h-px w-12 bg-line-hi"></span>
+				<p class="max-w-[34rem] text-pretty text-[1.08rem] text-muted">
+					Lo que casi todos me preguntan antes de empezar un proyecto, respondido sin rodeos.
+				</p>
+
+				<div class="mt-4 flex max-w-[26rem] flex-col items-start gap-4 rounded-xl border border-line bg-surface p-6 max-lg:hidden">
+					<p class="font-sans text-lg font-semibold leading-snug">¿Su pregunta no está aquí?</p>
+					<p class="text-pretty text-[0.98rem] text-muted">Escríbame y se la respondo directamente, con gusto.</p>
+					<a href="#contacto" class="cta">
+						Escríbame
+						<svg viewBox="0 0 16 16" aria-hidden="true" class="size-4"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" /></svg>
+					</a>
+				</div>
+			</div>
+		</aside>
+
+		<div class="flex flex-col gap-10">
+			<div class="lista" data-escalonar data-paso="0.06" data-y="14">
+				{
+					preguntas.map((q, i) => (
+						<details class="pregunta" name="preguntas" data-item>
+							<summary>
+								<span class="texto-p">{q.p}</span>
+								<span class="icono" aria-hidden="true">
+									<svg viewBox="0 0 16 16">
+										<path d="M8 2.5v11M2.5 8h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+									</svg>
+								</span>
+							</summary>
+							<div class="respuesta" id={`respuesta-${i + 1}`}>
+								{q.todo && <Fragment set:html={`<!-- TODO(Josías): confirmar — ${q.todo} -->`} />}
+								<p>{q.r}</p>
+							</div>
+						</details>
+					))
+				}
+			</div>
+
+			<!-- En móvil la invitación va al final de la lista (en escritorio vive en la columna fija). -->
+			<div class="reveal flex flex-col items-start gap-4 rounded-xl border border-line bg-surface p-6 lg:hidden">
+				<p class="font-sans text-lg font-semibold leading-snug">¿Su pregunta no está aquí?</p>
+				<p class="text-pretty text-[0.98rem] text-muted">Escríbame y se la respondo directamente, con gusto.</p>
+				<a href="#contacto" class="cta">
+					Escríbame
+					<svg viewBox="0 0 16 16" aria-hidden="true" class="size-4"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" /></svg>
+				</a>
+			</div>
+		</div>
+	</div>
+
+	<script type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+</section>
+
+<style>
+	@media (min-width: 1024px) {
+		.lateral > div {
+			position: sticky;
+			top: 7rem;
+		}
+	}
+
+	/* ---------- Lista ---------- */
+	.lista {
+		border-top: 1px solid var(--color-line);
+	}
+	.pregunta {
+		border-bottom: 1px solid var(--color-line);
+		/* Permite animar block-size hasta `auto`. Se hereda a ::details-content. */
+		interpolate-size: allow-keywords;
+	}
+
+	summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1.25rem;
+		min-height: 4.25rem;
+		padding-block: 1.1rem;
+		cursor: pointer;
+		list-style: none;
+		border-radius: 0.5rem;
+		-webkit-tap-highlight-color: transparent;
+	}
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	summary:focus-visible {
+		outline-offset: 2px;
+	}
+
+	.texto-p {
+		font-family: var(--font-sans);
+		font-size: clamp(1.05rem, 1.6vw, 1.2rem);
+		font-weight: 600;
+		line-height: 1.35;
+		text-wrap: pretty;
+		color: var(--color-ink);
+		transition: color 200ms ease;
+	}
+	.pregunta[open] .texto-p {
+		color: var(--color-accent);
+	}
+
+	/* "+" que gira 45° hasta "×". Transición (no keyframes): se puede invertir a medio camino. */
+	.icono {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 2.25rem;
+		height: 2.25rem;
+		border-radius: 999px;
+		border: 1px solid var(--color-line-hi);
+		color: var(--color-muted);
+		transition:
+			rotate 280ms var(--ease-out),
+			scale 160ms var(--ease-out),
+			border-color 200ms ease,
+			color 200ms ease,
+			background-color 200ms ease;
+	}
+	.icono svg {
+		width: 0.95rem;
+		height: 0.95rem;
+	}
+	.pregunta[open] .icono {
+		rotate: 45deg;
+		color: var(--color-bg);
+		background-color: var(--color-accent);
+		border-color: var(--color-accent);
+	}
+	summary:active .icono {
+		scale: 0.92;
+		transition-duration: 280ms, 100ms, 200ms, 200ms, 200ms;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		summary:hover .icono {
+			border-color: var(--color-accent);
+			color: var(--color-accent);
+		}
+		.pregunta[open] summary:hover .icono {
+			color: var(--color-bg);
+		}
+		summary:hover .texto-p {
+			color: var(--color-accent);
+		}
+	}
+
+	/* ---------- Apertura: altura (contenedor) + respuesta que entra 4px ---------- */
+	/* Cerrar es más rápido que abrir. content-visibility con allow-discrete mantiene visible el contenido
+	   mientras se cierra. Sin soporte de ::details-content, el acordeón abre y cierra al instante. */
+	.pregunta::details-content {
+		block-size: 0;
+		overflow: clip;
+		transition:
+			block-size 200ms var(--ease-out),
+			content-visibility 200ms allow-discrete;
+	}
+	.pregunta[open]::details-content {
+		block-size: auto;
+		transition-duration: 300ms;
+	}
+
+	.respuesta {
+		padding: 0 3.5rem 1.5rem 0;
+		opacity: 0;
+		translate: 0 -4px;
+		transition:
+			opacity 140ms ease,
+			translate 200ms var(--ease-out);
+	}
+	.pregunta[open] .respuesta {
+		opacity: 1;
+		translate: 0 0;
+		transition:
+			opacity 260ms ease 60ms,
+			translate 300ms var(--ease-out);
+	}
+	.respuesta p {
+		max-width: 62ch;
+		color: var(--color-muted);
+		font-size: 1rem;
+		line-height: 1.7;
+		text-wrap: pretty;
+	}
+	@media (max-width: 639px) {
+		.respuesta {
+			padding-right: 0;
+		}
+	}
+
+	/* ---------- Enlace a contacto ---------- */
+	.cta {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-height: 2.75rem;
+		padding-inline: 1.1rem;
+		border-radius: 0.5rem;
+		border: 1px solid var(--color-line-hi);
+		font-weight: 500;
+		color: var(--color-ink);
+		transition:
+			border-color 200ms ease,
+			color 200ms ease,
+			scale 160ms var(--ease-out);
+	}
+	.cta svg {
+		transition: translate 200ms var(--ease-out);
+	}
+	.cta:active {
+		scale: 0.97;
+		transition-duration: 200ms, 200ms, 100ms;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.cta:hover {
+			border-color: var(--color-accent);
+			color: var(--color-accent);
+		}
+		.cta:hover svg {
+			translate: 3px 0;
+		}
+	}
+
+	/* Movimiento reducido (desactivado por decisión del dueño; ver src/data/movimiento.ts):
+	   sin desplazamientos ni giros, solo fundidos. */
+	@media (prefers-reduced-motion: reduce) and (max-width: 0px) {
+		.respuesta,
+		.pregunta[open] .respuesta {
+			translate: none;
+		}
+		.icono {
+			transition-property: scale, border-color, color, background-color;
+		}
+		.cta:hover svg {
+			translate: none;
+		}
+	}
+</style>
