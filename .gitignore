@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.astro/
+.env
+.env.*
+.DS_Store
+
+# Herramientas locales del editor/agente (no son parte del sitio)
+.claude/
+skills-lock.json
