@@ -1,0 +1,641 @@
+---
+// Cómo ayudo a que un negocio innove y crezca: cuatro resultados en lenguaje de negocio
+// y una franja de "por qué trabajar conmigo". En escritorio la declaración queda anclada a la
+// izquierda (con una gráfica 3D de crecimiento, ilustrativa, cuyas columnas suben con el scroll)
+// mientras los pilares pasan a la derecha. Cada pilar dibuja su glifo al entrar.
+import Boton from './Boton.astro';
+
+const pilares = [
+	{
+		titulo: 'Vender y atender mejor',
+		texto:
+			'Que comprarle, agendar o pedir ayuda sea fácil a cualquier hora: canales digitales que trabajan aunque su local esté cerrado.',
+		ejemplos: ['Portales para sus clientes', 'Pagos en línea', 'Pedidos y reservas'],
+		// Tienda: toldo, fachada y puerta.
+		glifo: ['M3.5 9.5h17L19 4.5H5z', 'M5 9.5V20h14V9.5', 'M10 20v-5.5h4V20']
+	},
+	{
+		titulo: 'Operar con menos esfuerzo',
+		texto:
+			'Lo que hoy se copia, se revisa y se reenvía a mano lo hace el sistema. Menos errores y más tiempo para lo que sí necesita criterio.',
+		ejemplos: ['Procesos automáticos', 'Avisos y aprobaciones', 'Sistemas conectados'],
+		// Ciclo: dos flechas que giran.
+		glifo: ['M19.5 12a7.5 7.5 0 0 1-13.4 4.6', 'M4.5 12a7.5 7.5 0 0 1 13.4-4.6', 'M18.3 3.6v4h-4', 'M5.7 20.4v-4h4']
+	},
+	{
+		titulo: 'Decidir con datos',
+		texto:
+			'Ventas, inventario y operación en un panel al día, no en el reporte que alguien arma a fin de mes. Usted ve qué funciona y actúa a tiempo.',
+		ejemplos: ['Paneles en tiempo real', 'Reportes automáticos', 'Alertas cuando algo se sale de lo normal'],
+		// Gráfica: ejes y tres barras.
+		glifo: ['M4 4v16h16', 'M8.5 16v-4', 'M12.5 16V8', 'M16.5 16v-6']
+	},
+	{
+		titulo: 'Crecer sin rehacer todo',
+		texto:
+			'Una base pensada para más clientes, más sucursales y más volumen, en una nube segura y con costos claros. Crecer no debería obligarle a empezar de cero.',
+		ejemplos: ['Arquitectura que escala', 'Nube administrada', 'Respaldos y seguridad'],
+		// Capas apiladas.
+		glifo: ['M12 3.5 3.5 8 12 12.5 20.5 8z', 'M3.5 12 12 16.5 20.5 12', 'M3.5 16 12 20.5 20.5 16']
+	}
+];
+
+const razones = [
+	{
+		titulo: 'Un solo responsable de punta a punta',
+		texto: 'Desarrollo, nube y seguridad en las mismas manos. Usted no coordina a varios proveedores.'
+	},
+	{
+		titulo: 'Le digo también lo que no necesita',
+		texto: 'Si algo no le va a ayudar a crecer, se lo digo, aunque eso signifique construir menos.'
+	},
+	{
+		titulo: 'El código y los datos son suyos',
+		texto: 'Quedan a su nombre, con accesos y documentación. Sin ataduras: si algún día quiere seguir con otra persona, puede.'
+	}
+];
+
+// Gráfica 3D ilustrativa (no son datos de un cliente): 12 meses de un negocio que crece con altibajos.
+// Alturas en % de la columna más alta. Geometría en px dentro de la escena: paso 30, ancho y fondo 18.
+const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const alturas = [24, 29, 26, 34, 39, 36, 45, 51, 48, 60, 70, 82];
+const ALTO_MAX = 170; // px de una columna al 100 %
+const SOBRE = 11; // la tendencia flota sobre las tapas
+const ANCHO_TRAZO = 420;
+const ALTO_TRAZO = 240;
+const cx = (i: number) => 42 + i * 30; // centro de cada columna en coordenadas del piso / trazo
+const puntos = alturas.map((h, i) => [cx(i), ALTO_TRAZO - (h / 100) * ALTO_MAX - SOBRE] as const);
+const tendencia = puntos.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y.toFixed(1)}`).join(' ');
+---
+
+<section id="aliado" aria-labelledby="aliado-titulo" data-fondo="tenue" class="aliado relative isolate overflow-clip border-t border-line bg-bg-alt/60">
+	<div class="relative mx-auto max-w-[1120px] px-6 py-[clamp(64px,9vw,120px)]">
+		<div class="grid gap-12 lg:grid-cols-12 lg:gap-10">
+			<div class="lg:col-span-5">
+				<div class="reveal flex flex-col gap-5 lg:sticky lg:top-[100px]">
+					<h2
+						id="aliado-titulo"
+						class="text-balance font-display text-[clamp(2rem,3.8vw,2.9rem)] font-medium leading-[1.08] tracking-[-0.025em]"
+					>
+						Más que un proveedor: <span class="resalta">un aliado</span> para que su negocio crezca
+					</h2>
+					<span aria-hidden="true" class="linea-scroll h-px w-12 bg-line-hi" />
+					<p class="text-pretty text-[1.08rem] text-muted">
+						Me involucro en cómo vende, cómo opera y hacia dónde quiere llevar su negocio. Con eso trabajamos cuatro
+						frentes de crecimiento, y en cada uno la tecnología es el medio, no el fin.
+					</p>
+
+					<!-- Gráfica de crecimiento en 3D (CSS): columnas que suben con el scroll. Ilustrativa. -->
+					<div class="grafica-bloque">
+						<p class="sr-only">Ilustración: un negocio que crece mes a mes al ordenar sus sistemas.</p>
+						<div class="grafica" aria-hidden="true" data-grafica>
+							<div class="tilt" data-tilt>
+								<div class="giro">
+									<div class="escena">
+										<div class="piso">
+											<svg viewBox="0 0 420 120" fill="none">
+												<rect x="0.5" y="0.5" width="419" height="119" class="marco" />
+												{[30, 60, 90].map((y) => <line x1="0" x2="420" y1={y} y2={y} />)}
+												{Array.from({ length: 13 }, (_, k) => 30 + k * 30).map((x) => (
+													<line x1={x} x2={x} y1="0" y2="120" />
+												))}
+												{meses.map((m, i) => (
+													<text x={cx(i)} y="100" text-anchor="middle">{m}</text>
+												))}
+											</svg>
+										</div>
+										{alturas.map((h, i) => (
+											<div class="col" style={`--i:${i};left:${cx(i) - 210 - 9}px;height:${(h / 100) * ALTO_MAX}px`}>
+												<span class="cara frente" />
+												<span class="cara atras" />
+												<span class="cara lado izq" />
+												<span class="cara lado der" />
+												<span class="cara tapa" />
+											</div>
+										))}
+										<svg class="trazo" viewBox={`0 0 ${ANCHO_TRAZO} ${ALTO_TRAZO}`} fill="none">
+											<path class="linea" pathLength="1" d={tendencia} data-linea />
+											{puntos.map(([x, y], i) => (
+												<circle class="punto" cx={x} cy={y.toFixed(1)} r="2.6" style={`--i:${i}`} />
+											))}
+										</svg>
+									</div>
+								</div>
+							</div>
+						</div>
+						<p class="leyenda font-mono" aria-hidden="true">ventas mensuales · ejemplo</p>
+					</div>
+				</div>
+			</div>
+
+			<ul class="pilares lg:col-span-7" role="list">
+				{
+					pilares.map((p) => (
+						<li class="pilar reveal">
+							<span class="glifo text-accent" aria-hidden="true">
+								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+									{p.glifo.map((d) => (
+										<path pathLength="1" d={d} />
+									))}
+								</svg>
+							</span>
+							<div class="flex flex-col gap-3">
+								<h3 class="font-sans text-[clamp(1.2rem,2vw,1.4rem)] font-semibold leading-tight tracking-[-0.01em]">
+									{p.titulo}
+								</h3>
+								<p class="max-w-[38rem] text-pretty text-muted">{p.texto}</p>
+								<ul class="ejemplos text-[0.92rem] text-dim" role="list">
+									{p.ejemplos.map((e) => (
+										<li>{e}</li>
+									))}
+								</ul>
+							</div>
+						</li>
+					))
+				}
+			</ul>
+		</div>
+
+		<div data-escalonar data-paso="0.07" data-y="14" class="porque mt-[clamp(72px,9vw,112px)] flex flex-col gap-8 border-t border-line pt-10">
+			<h3 class="font-display text-[clamp(1.5rem,2.6vw,2rem)] font-medium tracking-[-0.02em]">
+				Por qué trabajar conmigo
+			</h3>
+			<ul class="razones" role="list">
+				{
+					razones.map((r) => (
+						<li class="razon" data-item>
+							<span class="check text-accent" aria-hidden="true">
+								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+									<circle cx="12" cy="12" r="9" />
+									<path d="m8 12.3 2.7 2.7L16 9.6" />
+								</svg>
+							</span>
+							<div class="flex flex-col gap-1">
+								<p class="font-medium leading-snug text-ink">{r.titulo}</p>
+								<p class="text-[0.94rem] leading-relaxed text-muted">{r.texto}</p>
+							</div>
+						</li>
+					))
+				}
+			</ul>
+			<div class="cta">
+				<Boton href="#contacto" variante="primario">Solicite su propuesta</Boton>
+				<p class="text-[0.95rem] text-dim">La primera conversación es sin compromiso.</p>
+			</div>
+		</div>
+	</div>
+</section>
+
+<style>
+	/* ---------- Gráfica 3D de crecimiento (CSS 3D, planos HTML) ----------
+	   .grafica (perspectiva) > .tilt (puntero, JS) > .giro (giro ligado al scroll) > .escena (ángulo base).
+	   Ningún elemento con preserve-3d lleva opacity u overflow (aplanarían la escena). */
+	.grafica-bloque {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		margin-top: 0.5rem;
+	}
+	.grafica {
+		position: relative;
+		height: clamp(230px, 62vw, 300px);
+		perspective: 1100px;
+		perspective-origin: 50% 20%;
+		pointer-events: none;
+	}
+	.tilt,
+	.giro {
+		position: absolute;
+		inset: 0;
+		transform-style: preserve-3d;
+	}
+	.escena {
+		--s: 0.8;
+		position: absolute;
+		left: 50%;
+		top: 74%;
+		width: 0;
+		height: 0;
+		transform-style: preserve-3d;
+		transform: scale3d(var(--s), var(--s), var(--s)) rotateX(-22deg) rotateY(-20deg);
+	}
+	@media (min-width: 420px) {
+		.escena { --s: 0.9; }
+	}
+	@media (min-width: 1024px) {
+		.grafica { height: 250px; }
+		.escena { --s: 0.86; top: 76%; }
+	}
+	.piso {
+		position: absolute;
+		left: -210px;
+		top: -60px;
+		width: 420px;
+		height: 120px;
+		transform: rotateX(90deg);
+	}
+	.piso svg {
+		display: block;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+	}
+	.piso line {
+		stroke: var(--color-line);
+		stroke-width: 1;
+	}
+	.piso .marco {
+		stroke: var(--color-line-hi);
+		stroke-width: 1;
+	}
+	.piso text {
+		fill: var(--color-dim);
+		font-family: var(--font-mono);
+		font-size: 11px;
+		letter-spacing: 0.02em;
+	}
+	.col {
+		position: absolute;
+		bottom: 0;
+		width: 18px;
+		transform-style: preserve-3d;
+		transform-origin: 50% 100%;
+	}
+	.cara {
+		position: absolute;
+		box-sizing: border-box;
+		border: 1px solid var(--color-line-hi);
+		background: var(--color-surface);
+	}
+	.frente,
+	.atras {
+		inset: 0;
+	}
+	.frente { transform: translateZ(9px); }
+	.atras { transform: translateZ(-9px) rotateY(180deg); }
+	.lado {
+		top: 0;
+		bottom: 0;
+		left: 0;
+		width: 18px;
+		background: var(--color-bg-alt);
+		border-color: var(--color-line);
+	}
+	.izq { transform: rotateY(-90deg) translateZ(9px); }
+	.der { transform: rotateY(90deg) translateZ(9px); }
+	.tapa {
+		left: 0;
+		top: -9px;
+		width: 18px;
+		height: 18px;
+		background: var(--color-surface-hi);
+		transform: rotateX(90deg);
+	}
+	.trazo {
+		position: absolute;
+		left: -210px;
+		top: -240px;
+		width: 420px;
+		height: 240px;
+		overflow: visible;
+	}
+	.linea {
+		stroke: var(--color-accent);
+		stroke-width: 1.25;
+		stroke-linejoin: round;
+		stroke-linecap: round;
+		stroke-dasharray: 1;
+		stroke-dashoffset: 0;
+	}
+	.punto {
+		fill: var(--color-bg-alt);
+		stroke: var(--color-accent);
+		stroke-width: 1.25;
+	}
+	.leyenda {
+		font-size: 0.72rem;
+		letter-spacing: 0.04em;
+		color: var(--color-dim);
+		text-align: center;
+	}
+
+	/* ---------- Pilares ---------- */
+	.pilar {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: 1.25rem;
+		padding-block: 2rem;
+		border-top: 1px solid var(--color-line);
+	}
+	.pilar:first-child {
+		border-top: 0;
+		padding-top: 0;
+	}
+	@media (min-width: 1024px) {
+		.pilar {
+			gap: 1.75rem;
+			padding-block: 3.25rem;
+			min-height: 34svh;
+			align-content: start;
+		}
+		.pilar:first-child {
+			padding-top: 0.5rem;
+		}
+	}
+	.glifo {
+		display: inline-flex;
+		width: 2.75rem;
+		height: 2.75rem;
+		padding: 0.55rem;
+		border: 1px solid var(--color-line-hi);
+		border-radius: 0.75rem;
+		background: var(--color-surface);
+	}
+	.glifo svg {
+		width: 100%;
+		height: 100%;
+	}
+	.glifo path {
+		stroke-dasharray: 1;
+		stroke-dashoffset: 0;
+	}
+	.ejemplos {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.6rem;
+	}
+	.ejemplos li {
+		display: inline-flex;
+		align-items: flex-start;
+		gap: 0.45rem;
+	}
+	.ejemplos li::before {
+		content: '';
+		width: 4px;
+		height: 4px;
+		flex: none;
+		margin-top: 0.6em;
+		border-radius: 50%;
+		background: var(--color-line-hi);
+	}
+
+	/* ---------- Por qué trabajar conmigo ---------- */
+	.razones {
+		display: grid;
+		gap: 1.5rem 2rem;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr));
+	}
+	.cta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem 1.5rem;
+		padding-top: 0.5rem;
+	}
+	/* Escritorio: 3 + 2 razones y la invitación ocupa el sexto lugar de la cuadrícula. */
+	@media (min-width: 1024px) {
+		.porque {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 2rem;
+		}
+		.porque > h3 {
+			grid-column: 1 / -1;
+		}
+		.razones {
+			display: contents;
+		}
+		.cta {
+			flex-direction: column;
+			align-items: flex-start;
+			justify-content: center;
+			padding-top: 0;
+		}
+	}
+	.razon {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: 0.85rem;
+		align-items: start;
+	}
+	.check {
+		display: inline-flex;
+		width: 1.4rem;
+		height: 1.4rem;
+		margin-top: 0.05rem;
+	}
+	.check svg {
+		width: 100%;
+		height: 100%;
+	}
+
+	/* ---------- Animación ligada al scroll ----------
+	   Longhands + :where() para que el minificador no funda animation-timeline en el atajo.
+	   Escritorio: la gráfica está fija (sticky) y avanza con el scroll de toda la sección (--aliado).
+	   Móvil: la gráfica fluye con el texto y avanza con su propio paso por la pantalla (--grafica). */
+	@supports (animation-timeline: view()) {
+		@media all /* sin-preferencia */ {
+			.aliado {
+				view-timeline-name: --aliado;
+			}
+			.grafica {
+				view-timeline-name: --grafica;
+			}
+			.pilar {
+				view-timeline-name: --pilar;
+			}
+			.col {
+				animation-name: crecer;
+				animation-timing-function: var(--ease-out);
+				animation-fill-mode: both;
+			}
+			:where(.escena) .col {
+				animation-duration: auto;
+				animation-timeline: --grafica;
+				animation-range: cover calc(14% + var(--i) * 3%) cover calc(30% + var(--i) * 3%);
+			}
+			.linea {
+				animation-name: trazar;
+				animation-timing-function: linear;
+				animation-fill-mode: both;
+			}
+			:where(.trazo) .linea {
+				animation-duration: auto;
+				animation-timeline: --grafica;
+				animation-range: cover 28% cover 63%;
+			}
+			.punto {
+				animation-name: aparecer;
+				animation-timing-function: linear;
+				animation-fill-mode: both;
+			}
+			:where(.trazo) .punto {
+				animation-duration: auto;
+				animation-timeline: --grafica;
+				animation-range: cover calc(27% + var(--i) * 3%) cover calc(31% + var(--i) * 3%);
+			}
+			.giro {
+				animation-name: girar;
+				animation-timing-function: linear;
+				animation-fill-mode: both;
+			}
+			:where(.tilt) .giro {
+				animation-duration: auto;
+				animation-timeline: --grafica;
+				animation-range: cover 0% cover 100%;
+			}
+			@media (min-width: 1024px) {
+				:where(.escena) .col {
+					animation-timeline: --aliado;
+					animation-range: cover calc(22% + var(--i) * 2%) cover calc(32% + var(--i) * 2%);
+				}
+				:where(.trazo) .linea {
+					animation-timeline: --aliado;
+					animation-range: cover 30% cover 54%;
+				}
+				:where(.trazo) .punto {
+					animation-timeline: --aliado;
+					animation-range: cover calc(29% + var(--i) * 2%) cover calc(32% + var(--i) * 2%);
+				}
+				:where(.tilt) .giro {
+					animation-timeline: --aliado;
+					animation-range: cover 10% cover 70%;
+				}
+			}
+			.glifo path {
+				animation-name: trazar;
+				animation-timing-function: var(--ease-out);
+				animation-fill-mode: both;
+			}
+			:where(.glifo) path {
+				animation-duration: auto;
+				animation-timeline: --pilar;
+				animation-range: entry 40% cover 38%;
+			}
+		}
+	}
+	@keyframes trazar {
+		from { stroke-dashoffset: 1; }
+		to { stroke-dashoffset: 0; }
+	}
+	@keyframes crecer {
+		from { transform: scaleY(0.04); }
+		to { transform: scaleY(1); }
+	}
+	@keyframes aparecer {
+		from { opacity: 0; }
+		to { opacity: 1; }
+	}
+	@keyframes girar {
+		from { transform: rotateY(9deg); }
+		to { transform: rotateY(-7deg); }
+	}
+
+	/* Movimiento reducido (desactivado por decisión del dueño; ver src/data/movimiento.ts):
+	   la gráfica queda completa y quieta, los trazos dibujados. */
+	@media (prefers-reduced-motion: reduce) and (max-width: 0px) {
+		.col,
+		.linea,
+		.punto,
+		.giro,
+		.glifo path { animation: none; }
+	}
+</style>
+
+<script>
+	import { movimientoReducido } from '../data/movimiento';
+	import { scroll, inView, animate } from 'motion';
+
+	const quieto = movimientoReducido();
+	const soporta = window.CSS?.supports?.('animation-timeline: view()');
+	const seccion = document.getElementById('aliado');
+	const grafica = seccion?.querySelector<HTMLElement>('[data-grafica]');
+	const escritorio = window.matchMedia('(min-width: 1024px)');
+
+	// Respaldo sin animation-timeline: Motion scroll() reproduce los mismos rangos (en fracción del
+	// recorrido "cover"). Sin JS, todo queda en su estado final.
+	if (seccion && grafica && !quieto && !soporta) {
+		const cols = [...grafica.querySelectorAll<HTMLElement>('.col')];
+		const linea = grafica.querySelector<SVGPathElement>('[data-linea]');
+		const pts = [...grafica.querySelectorAll<SVGCircleElement>('.punto')];
+		const giro = grafica.querySelector<HTMLElement>('.giro');
+		const tramo = (p: number, a: number, b: number) => Math.min(1, Math.max(0, (p - a) / (b - a)));
+		const salida = (t: number) => 1 - Math.pow(1 - t, 4);
+
+		const pintar = (p: number, esc: boolean) => {
+			const [c0, c1, paso] = esc ? [0.22, 0.32, 0.02] : [0.14, 0.3, 0.03];
+			const [l0, l1] = esc ? [0.3, 0.54] : [0.28, 0.63];
+			const [p0, p1] = esc ? [0.29, 0.32] : [0.27, 0.31];
+			const [g0, g1] = esc ? [0.1, 0.7] : [0, 1];
+			cols.forEach((c, i) => {
+				const e = salida(tramo(p, c0 + i * paso, c1 + i * paso));
+				c.style.transform = `scaleY(${0.04 + 0.96 * e})`;
+			});
+			if (linea) linea.style.strokeDashoffset = String(1 - tramo(p, l0, l1));
+			pts.forEach((pt, i) => (pt.style.opacity = String(tramo(p, p0 + i * paso, p1 + i * paso))));
+			if (giro) giro.style.transform = `rotateY(${9 - 16 * tramo(p, g0, g1)}deg)`;
+		};
+		scroll((p: number) => escritorio.matches && pintar(p, true), {
+			target: seccion,
+			offset: ['start end', 'end start']
+		});
+		scroll((p: number) => !escritorio.matches && pintar(p, false), {
+			target: grafica,
+			offset: ['start end', 'end start']
+		});
+
+		seccion.querySelectorAll<HTMLElement>('.pilar').forEach((pilar) => {
+			const trazos = [...pilar.querySelectorAll<SVGPathElement>('.glifo path')];
+			trazos.forEach((t) => (t.style.strokeDashoffset = '1'));
+			const parar = inView(
+				pilar,
+				() => {
+					trazos.forEach((t, i) =>
+						animate(t, { strokeDashoffset: 0 }, { duration: 0.7, delay: i * 0.08, ease: [0.23, 1, 0.32, 1] })
+					);
+					parar();
+				},
+				{ amount: 0.4 }
+			);
+		});
+	}
+
+	// Inclinación con el puntero (solo punteros finos): ±6°, interpolada; el bucle se detiene al asentarse
+	// y solo escucha mientras la sección está en pantalla.
+	const tilt = grafica?.querySelector<HTMLElement>('[data-tilt]');
+	if (seccion && grafica && tilt && !quieto && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+		const MAX = 6;
+		let tx = 0, ty = 0, x = 0, y = 0, raf = 0;
+		const paso = () => {
+			x += (tx - x) * 0.08;
+			y += (ty - y) * 0.08;
+			tilt.style.transform = `rotateX(${y.toFixed(3)}deg) rotateY(${x.toFixed(3)}deg)`;
+			raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.01 ? requestAnimationFrame(paso) : 0;
+		};
+		const pedir = () => {
+			if (!raf) raf = requestAnimationFrame(paso);
+		};
+		const mover = (e: PointerEvent) => {
+			const r = grafica.getBoundingClientRect();
+			const dx = (e.clientX - (r.left + r.width / 2)) / (window.innerWidth / 2);
+			const dy = (e.clientY - (r.top + r.height / 2)) / (window.innerHeight / 2);
+			tx = Math.max(-1, Math.min(1, dx)) * MAX;
+			ty = Math.max(-1, Math.min(1, -dy)) * MAX;
+			pedir();
+		};
+		const soltar = () => {
+			tx = 0;
+			ty = 0;
+			pedir();
+		};
+		inView(seccion, () => {
+			seccion.addEventListener('pointermove', mover, { passive: true });
+			seccion.addEventListener('pointerleave', soltar);
+			return () => {
+				seccion.removeEventListener('pointermove', mover);
+				seccion.removeEventListener('pointerleave', soltar);
+				soltar();
+			};
+		});
+	}
+</script>

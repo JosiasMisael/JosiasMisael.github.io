@@ -1,0 +1,445 @@
+---
+// Calculadora de tiempo y dinero que hoy se va en trabajo a mano.
+// Va después de "¿Le suena familiar?": el visitante pasa de reconocer el problema a ver cuánto le cuesta.
+// Sin JS: los valores iniciales y sus resultados ya vienen calculados en el HTML.
+// Con JS: los resultados cuentan del valor anterior al nuevo (Motion), la barra se ajusta y el
+// enlace de WhatsApp lleva las cifras del visitante.
+import Seccion from './Seccion.astro';
+import Boton from './Boton.astro';
+import { sitio } from '../data/site';
+
+const SEMANAS_MES = 4.33;
+
+const controles = [
+	{
+		id: 'calc-personas',
+		clave: 'personas',
+		etiqueta: 'Personas que hacen tareas repetitivas',
+		min: 1,
+		max: 30,
+		paso: 1,
+		valor: 4
+	},
+	{
+		id: 'calc-horas',
+		clave: 'horas',
+		etiqueta: 'Horas por semana que cada una dedica a copiar datos, armar reportes y dar seguimiento',
+		min: 1,
+		max: 20,
+		paso: 1,
+		valor: 6
+	},
+	{
+		id: 'calc-costo',
+		clave: 'costo',
+		etiqueta: 'Costo por hora de esa persona (salario y prestaciones)',
+		min: 20,
+		max: 150,
+		paso: 5,
+		valor: 35
+	},
+	{
+		id: 'calc-porcentaje',
+		clave: 'porcentaje',
+		etiqueta: 'Parte de ese trabajo que se puede automatizar',
+		min: 30,
+		max: 80,
+		paso: 5,
+		valor: 50
+	}
+] as const;
+
+const moneda = new Intl.NumberFormat('es-GT', { style: 'currency', currency: 'GTQ', maximumFractionDigits: 0 });
+const entero = new Intl.NumberFormat('es-GT', { maximumFractionDigits: 0 });
+
+const textoValor = (clave: string, v: number) => {
+	if (clave === 'personas') return v === 1 ? '1 persona' : `${v} personas`;
+	if (clave === 'horas') return `${v} h por semana`;
+	if (clave === 'costo') return `${moneda.format(v)} por hora`;
+	return `${v} %`;
+};
+
+const ini = Object.fromEntries(controles.map((c) => [c.clave, c.valor])) as Record<string, number>;
+const horasHoy = ini.personas * ini.horas * SEMANAS_MES;
+const horasRecuperadas = horasHoy * (ini.porcentaje / 100);
+const ahorroMes = horasRecuperadas * ini.costo;
+const ahorroAnio = ahorroMes * 12;
+const fraccionDespues = 1 - ini.porcentaje / 100;
+
+const pct = (c: (typeof controles)[number]) => (c.valor - c.min) / (c.max - c.min);
+
+const baseWhatsapp = sitio.whatsapp.split('?')[0];
+const mensaje = (h: number, m: number) =>
+	`Hola Josías, usé la calculadora de su página. Con mis datos, mi equipo podría recuperar unas ${entero.format(
+		Math.round(h)
+	)} horas al mes (cerca de ${moneda.format(Math.round(m))} al mes). Quiero ver cómo automatizar ese trabajo.`;
+const hrefInicial = `${baseWhatsapp}?text=${encodeURIComponent(mensaje(horasRecuperadas, ahorroMes))}`;
+---
+
+<Seccion
+	id="calculadora"
+	intensidad="minimo"
+
+	titulo="¿Cuánto le cuesta hoy el trabajo a mano?"
+	resalta="el trabajo a mano"
+	texto="Mueva los controles con los datos de su negocio y vea cuánto tiempo y dinero podría recuperar cada mes."
+>
+	<div
+		class="calc grid items-start gap-6 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-12"
+		data-calc
+		data-semanas={SEMANAS_MES}
+		data-wa={baseWhatsapp}
+		data-escalonar
+		data-paso="0.1"
+		data-y="16"
+	>
+		<!-- Controles -->
+		<form class="flex flex-col gap-5 rounded-xl border border-line bg-surface p-5 sm:gap-7 sm:p-8" data-item onsubmit="return false">
+			<p class="font-mono text-[13px] text-dim">sus datos</p>
+			{
+				controles.map((c) => (
+					<div class="control flex flex-col gap-2">
+						<div class="flex flex-col gap-1 sm:grid sm:grid-cols-[minmax(0,1fr)_9.5rem] sm:items-baseline sm:gap-4">
+							<label for={c.id} class="max-w-[30rem] text-[15px] leading-snug text-muted">
+								{c.etiqueta}
+							</label>
+							<output for={c.id} class="cifra whitespace-nowrap text-[16px] font-semibold text-ink sm:text-right" data-salida={c.clave}>
+								{textoValor(c.clave, c.valor)}
+							</output>
+						</div>
+						<div class="riel" style={`--p: ${pct(c)}`}>
+							<span class="riel-pista" aria-hidden="true" />
+							<span class="riel-lleno" aria-hidden="true" />
+							<input
+								id={c.id}
+								type="range"
+								name={c.clave}
+								min={c.min}
+								max={c.max}
+								step={c.paso}
+								value={c.valor}
+								data-control={c.clave}
+								aria-valuetext={textoValor(c.clave, c.valor)}
+							/>
+						</div>
+						<div class="-mt-1 flex justify-between px-[4px] font-mono text-[12px] text-dim" aria-hidden="true">
+							<span>{c.clave === 'costo' ? `Q${c.min}` : c.clave === 'porcentaje' ? `${c.min} %` : c.min}</span>
+							<span>{c.clave === 'costo' ? `Q${c.max}` : c.clave === 'porcentaje' ? `${c.max} %` : c.max}</span>
+						</div>
+					</div>
+				))
+			}
+		</form>
+
+		<!-- Resultados -->
+		<div class="flex flex-col gap-8 lg:sticky lg:top-[100px] lg:pt-2" data-item>
+			<div class="flex flex-col gap-2">
+				<p class="text-[15px] text-muted">Horas que su equipo podría recuperar al mes</p>
+				<p class="cifra font-display text-[clamp(3rem,7vw,4.5rem)] font-medium leading-none tracking-[-0.02em] text-ink">
+					<span data-resultado="horas">{entero.format(Math.round(horasRecuperadas))}</span>
+					<span class="text-[0.4em] tracking-normal text-muted"> horas</span>
+				</p>
+			</div>
+
+			<dl class="grid grid-cols-1 gap-6 border-t border-line pt-6 min-[420px]:grid-cols-2">
+				<div class="flex flex-col gap-1">
+					<dt class="text-[15px] text-muted">Ahorro al mes</dt>
+					<dd class="cifra font-display text-[clamp(1.75rem,3vw,2.1rem)] font-medium leading-tight text-ink" data-resultado="mes">
+						{moneda.format(Math.round(ahorroMes))}
+					</dd>
+				</div>
+				<div class="flex flex-col gap-1">
+					<dt class="text-[15px] text-muted">Ahorro al año</dt>
+					<dd class="cifra font-display text-[clamp(1.75rem,3vw,2.1rem)] font-medium leading-tight text-ink" data-resultado="anio">
+						{moneda.format(Math.round(ahorroAnio))}
+					</dd>
+				</div>
+			</dl>
+
+			<!-- Comparación hoy vs después: barras planas, la de "después" se encoge con scaleX. -->
+			<figure class="flex flex-col gap-3">
+				<figcaption class="font-mono text-[12px] text-dim">horas al mes en tareas repetitivas</figcaption>
+				<div class="barra-fila">
+					<span class="barra-nombre text-[14px] text-muted">Hoy</span>
+					<span class="barra" aria-hidden="true"><span class="barra-hoy" /></span>
+					<span class="cifra barra-valor text-[14px] text-ink" data-resultado="hoy">{entero.format(Math.round(horasHoy))} h</span>
+				</div>
+				<div class="barra-fila">
+					<span class="barra-nombre text-[14px] text-muted">Después</span>
+					<span class="barra" aria-hidden="true">
+						<span class="barra-despues" data-barra style={`transform: scaleX(${fraccionDespues})`} />
+					</span>
+					<span class="cifra barra-valor text-[14px] text-ink" data-resultado="despues">
+						{entero.format(Math.round(horasHoy - horasRecuperadas))} h
+					</span>
+				</div>
+			</figure>
+
+			<p class="sr-only" aria-live="polite" aria-atomic="true" data-anuncio></p>
+
+			<div class="flex flex-col items-start gap-4">
+				<div data-cta>
+					<Boton href={hrefInicial} variante="primario">Quiero recuperar ese tiempo</Boton>
+				</div>
+				<p class="max-w-[26rem] text-[13px] leading-relaxed text-dim">
+					Estimación ilustrativa con sus propios datos; el resultado real depende de cada proceso.
+				</p>
+			</div>
+		</div>
+	</div>
+</Seccion>
+
+<style>
+	.cifra {
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* ---------- Deslizadores: pista de 2px, tramo lleno en acento, perilla de 20px ---------- */
+	.riel {
+		position: relative;
+		height: 44px; /* área táctil */
+	}
+	.riel-pista,
+	.riel-lleno {
+		position: absolute;
+		/* La pista empieza y termina en el centro de la perilla en sus extremos. */
+		left: 10px;
+		right: 10px;
+		top: 50%;
+		height: 2px;
+		margin-top: -1px;
+		border-radius: 2px;
+		pointer-events: none;
+	}
+	.riel-pista {
+		background: var(--color-line-hi);
+	}
+	.riel-lleno {
+		background: var(--color-accent);
+		transform-origin: left center;
+		transform: scaleX(var(--p));
+	}
+	.riel input {
+		position: relative;
+		z-index: 1;
+		display: block;
+		width: 100%;
+		height: 100%;
+		margin: 0;
+		background: transparent;
+		appearance: none;
+		-webkit-appearance: none;
+		cursor: pointer;
+		touch-action: pan-y;
+	}
+	.riel input:focus {
+		outline: none;
+	}
+	.riel input::-webkit-slider-runnable-track {
+		height: 44px;
+		background: transparent;
+		border: 0;
+	}
+	.riel input::-moz-range-track {
+		height: 2px;
+		background: transparent;
+		border: 0;
+	}
+	.riel input::-webkit-slider-thumb {
+		-webkit-appearance: none;
+		appearance: none;
+		width: 20px;
+		height: 20px;
+		margin-top: 12px; /* (44 - 20) / 2 */
+		border-radius: 50%;
+		background: var(--color-ink);
+		border: 1px solid var(--color-line-hi);
+		transition: scale 160ms var(--ease-out);
+	}
+	.riel input::-moz-range-thumb {
+		box-sizing: border-box;
+		width: 20px;
+		height: 20px;
+		border-radius: 50%;
+		background: var(--color-ink);
+		border: 1px solid var(--color-line-hi);
+		transition: scale 160ms var(--ease-out);
+	}
+	.riel input:active::-webkit-slider-thumb {
+		scale: 1.12;
+	}
+	.riel input:active::-moz-range-thumb {
+		scale: 1.12;
+	}
+	.riel input:focus-visible::-webkit-slider-thumb {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 3px;
+	}
+	.riel input:focus-visible::-moz-range-thumb {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 3px;
+	}
+
+	/* ---------- Barras de comparación ---------- */
+	.barra-fila {
+		display: grid;
+		grid-template-columns: 4.5rem minmax(0, 1fr) 5.5rem;
+		align-items: center;
+		gap: 0.9rem;
+	}
+	.barra-valor {
+		text-align: right;
+	}
+	.barra {
+		position: relative;
+		display: block;
+		height: 6px;
+		border-radius: 3px;
+		overflow: hidden;
+	}
+	.barra-hoy,
+	.barra-despues {
+		position: absolute;
+		inset: 0;
+		border-radius: 3px;
+		transform-origin: left center;
+	}
+	.barra-hoy {
+		background: var(--color-line-hi);
+	}
+	.barra-despues {
+		background: var(--color-accent);
+	}
+</style>
+
+<script>
+	import { animate } from 'motion';
+	import { movimientoReducido } from '../data/movimiento';
+
+	const raiz = document.querySelector<HTMLElement>('[data-calc]');
+	if (raiz) {
+		const SEMANAS = Number(raiz.dataset.semanas ?? '4.33');
+		const baseWa = raiz.dataset.wa ?? '';
+		const ease = [0.23, 1, 0.32, 1] as const;
+		const quieto = movimientoReducido();
+
+		const moneda = new Intl.NumberFormat('es-GT', { style: 'currency', currency: 'GTQ', maximumFractionDigits: 0 });
+		const entero = new Intl.NumberFormat('es-GT', { maximumFractionDigits: 0 });
+
+		const entradas = [...raiz.querySelectorAll<HTMLInputElement>('input[data-control]')];
+		const salida = (clave: string) => raiz.querySelector<HTMLElement>(`[data-salida="${clave}"]`);
+		const resultado = (clave: string) => raiz.querySelector<HTMLElement>(`[data-resultado="${clave}"]`)!;
+		const barra = raiz.querySelector<HTMLElement>('[data-barra]');
+		const enlace = raiz.querySelector<HTMLAnchorElement>('[data-cta] a');
+		const anuncio = raiz.querySelector<HTMLElement>('[data-anuncio]');
+
+		const textoValor = (clave: string, v: number) => {
+			if (clave === 'personas') return v === 1 ? '1 persona' : `${v} personas`;
+			if (clave === 'horas') return `${v} h por semana`;
+			if (clave === 'costo') return `${moneda.format(v)} por hora`;
+			return `${v} %`;
+		};
+
+		// Cada cifra recuerda lo que muestra para contar desde ahí (aunque se interrumpa a medio camino).
+		type Cifra = { el: HTMLElement; actual: number; formato: (v: number) => string; parar?: () => void };
+		const cifras: Record<string, Cifra> = {
+			horas: { el: resultado('horas'), actual: 0, formato: (v) => entero.format(Math.round(v)) },
+			mes: { el: resultado('mes'), actual: 0, formato: (v) => moneda.format(Math.round(v)) },
+			anio: { el: resultado('anio'), actual: 0, formato: (v) => moneda.format(Math.round(v)) },
+			hoy: { el: resultado('hoy'), actual: 0, formato: (v) => `${entero.format(Math.round(v))} h` },
+			despues: { el: resultado('despues'), actual: 0, formato: (v) => `${entero.format(Math.round(v))} h` }
+		};
+
+		const valores = () => Object.fromEntries(entradas.map((i) => [i.dataset.control!, Number(i.value)])) as Record<string, number>;
+
+		const calcular = () => {
+			const v = valores();
+			const hoy = v.personas * v.horas * SEMANAS;
+			const recuperadas = hoy * (v.porcentaje / 100);
+			const mes = recuperadas * v.costo;
+			return { v, hoy, recuperadas, despues: hoy - recuperadas, mes, anio: mes * 12 };
+		};
+
+		const contar = (c: Cifra, destino: number) => {
+			c.parar?.();
+			if (quieto || Math.round(c.actual) === Math.round(destino)) {
+				c.actual = destino;
+				c.el.textContent = c.formato(destino);
+				return;
+			}
+			const control = animate(c.actual, destino, {
+				duration: 0.55,
+				ease,
+				onUpdate: (n) => {
+					c.actual = n;
+					c.el.textContent = c.formato(n);
+				}
+			});
+			c.parar = () => control.stop();
+		};
+
+		let temporizador: number | undefined;
+		const pintar = (animado: boolean) => {
+			const r = calcular();
+			const destinos: Record<string, number> = {
+				horas: r.recuperadas,
+				mes: r.mes,
+				anio: r.anio,
+				hoy: r.hoy,
+				despues: r.despues
+			};
+			for (const [clave, c] of Object.entries(cifras)) {
+				if (animado) contar(c, destinos[clave]);
+				else {
+					c.actual = destinos[clave];
+					c.el.textContent = c.formato(destinos[clave]);
+				}
+			}
+
+			const fraccion = 1 - r.v.porcentaje / 100;
+			if (barra) {
+				if (animado && !quieto) animate(barra, { transform: `scaleX(${fraccion})` }, { duration: 0.55, ease });
+				else barra.style.transform = `scaleX(${fraccion})`;
+			}
+
+			if (enlace) {
+				const texto = `Hola Josías, usé la calculadora de su página. Con mis datos, mi equipo podría recuperar unas ${entero.format(
+					Math.round(r.recuperadas)
+				)} horas al mes (cerca de ${moneda.format(Math.round(r.mes))} al mes). Quiero ver cómo automatizar ese trabajo.`;
+				enlace.href = `${baseWa}?text=${encodeURIComponent(texto)}`;
+			}
+
+			// El lector de pantalla oye un solo resumen cuando el visitante deja de mover el control.
+			if (animado && anuncio) {
+				window.clearTimeout(temporizador);
+				temporizador = window.setTimeout(() => {
+					anuncio.textContent = `${entero.format(Math.round(r.recuperadas))} horas recuperadas al mes, ahorro de ${moneda.format(
+						Math.round(r.mes)
+					)} al mes y ${moneda.format(Math.round(r.anio))} al año.`;
+				}, 600);
+			}
+		};
+
+		for (const input of entradas) {
+			const clave = input.dataset.control!;
+			const riel = input.closest<HTMLElement>('.riel');
+			const actualizarControl = () => {
+				const min = Number(input.min);
+				const max = Number(input.max);
+				const v = Number(input.value);
+				riel?.style.setProperty('--p', String((v - min) / (max - min)));
+				const t = textoValor(clave, v);
+				const o = salida(clave);
+				if (o) o.textContent = t;
+				input.setAttribute('aria-valuetext', t);
+			};
+			input.addEventListener('input', () => {
+				actualizarControl();
+				pintar(true);
+			});
+			// El navegador puede restaurar valores del formulario al volver atrás: sincronizar al cargar.
+			actualizarControl();
+		}
+		pintar(false);
+	}
+</script>

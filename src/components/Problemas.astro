@@ -1,0 +1,365 @@
+---
+// Dolores que un dueño de negocio reconoce, cada uno "resuelto" por una línea de respuesta.
+// Escritorio alto (≥1024×760): panel anclado; al hacer scroll cada dolor se tacha (línea que se
+// dibuja con scaleX), se atenúa y la respuesta entra a su lado en acento.
+// Móvil / pantallas bajas: lista apilada; cada fila se resuelve al entrar en pantalla.
+// Sin JS ni soporte de animation-timeline: todo queda en su estado final (tachado y respuesta visibles).
+const problemas = [
+	{
+		dolor: 'Todo vive en hojas de Excel y correos',
+		respuesta: 'Su equipo en un solo lugar y usted con las cifras al día.'
+	},
+	{
+		dolor: 'Sus clientes no lo encuentran en internet',
+		respuesta: 'Clientes nuevos que lo encuentran y le escriben.'
+	},
+	{
+		dolor: 'Sus sistemas no se hablan entre sí',
+		respuesta: 'La información pasa sola de un sistema a otro.'
+	},
+	{
+		dolor: 'Su equipo pierde horas en tareas repetitivas',
+		respuesta: 'Esas horas vuelven a vender y atender.'
+	},
+	{
+		dolor: 'Sus clientes quieren pedir y pagar desde el celular',
+		respuesta: 'Pedidos y pagos a un toque, a cualquier hora.'
+	},
+	{
+		dolor: 'Su sistema actual es lento o se cae',
+		respuesta: 'Una base estable que aguanta su crecimiento.'
+	}
+];
+
+// Rangos dentro del tramo anclado (rango `contain` de la pista, en %). Cada fila arranca
+// antes de que termine la anterior para que se lea como una ola, no como una cola.
+const INICIO = 5;
+const PASO = 13;
+const filas = problemas.map((p, i) => {
+	const a = INICIO + i * PASO;
+	return {
+		...p,
+		tacha: [a, a + 8],
+		tenue: [a + 3, a + 9],
+		resuelve: [a + 4, a + 12]
+	};
+});
+const rango = ([a, b]: number[]) => `contain ${a}% contain ${b}%`;
+---
+
+<section id="problemas" aria-labelledby="problemas-titulo" data-fondo="tenue" class="border-t border-line">
+	<div class="pista" data-pista style={`--n: ${filas.length}`}>
+		<div class="panel mx-auto max-w-[1120px] px-6">
+			<div class="cabeza flex max-w-[44rem] flex-col gap-4">
+				<h2
+					id="problemas-titulo"
+					class="text-balance font-display text-[clamp(2rem,3.8vw,2.9rem)] font-medium leading-[1.08] tracking-[-0.02em]"
+				>
+					¿Le suena <span class="resalta">familiar?</span>
+				</h2>
+				<p class="text-pretty text-[1.08rem] text-muted">
+					Muchos negocios crecen más rápido que sus herramientas. Si se reconoce en alguna de estas situaciones,
+					tiene solución.
+				</p>
+			</div>
+
+			<ul class="lista" role="list">
+				{
+					filas.map((f) => (
+						<li
+							class="fila"
+							data-fila
+							data-tacha={f.tacha.join(',')}
+							data-tenue={f.tenue.join(',')}
+							data-resuelve={f.resuelve.join(',')}
+							style={`--r-tacha: ${rango(f.tacha)}; --r-tenue: ${rango(f.tenue)}; --r-resuelve: ${rango(f.resuelve)}`}
+						>
+							<p class="dolor font-sans font-medium tracking-[-0.01em]">
+								<span class="dolor-txt">
+									<span class="dolor-tinta">{f.dolor}</span>
+									<span class="tacha" aria-hidden="true" />
+								</span>
+							</p>
+							<p class="respuesta text-ink">
+								<span class="flecha" aria-hidden="true">
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+										<path pathLength="1" d="M4 12h15M13 6l6 6-6 6" />
+									</svg>
+								</span>
+								<span class="respuesta-txt">{f.respuesta}</span>
+							</p>
+						</li>
+					))
+				}
+			</ul>
+		</div>
+	</div>
+</section>
+
+<style>
+	/* ---------- Estado final (sin JS / sin soporte): tachado, atenuado y respuesta visible ---------- */
+	.panel {
+		display: flex;
+		flex-direction: column;
+		gap: clamp(2.5rem, 5vw, 3.5rem);
+		padding-block: clamp(64px, 9vw, 120px);
+	}
+	.lista {
+		display: flex;
+		flex-direction: column;
+	}
+	.fila {
+		display: grid;
+		gap: 0.6rem;
+		padding-block: 1.25rem;
+		border-top: 1px solid var(--color-line);
+	}
+	.fila:last-child {
+		border-bottom: 1px solid var(--color-line);
+	}
+	.dolor {
+		font-size: clamp(1.2rem, 4.6vw, 1.45rem);
+		line-height: 1.25;
+		color: var(--color-ink);
+	}
+	.dolor-txt {
+		position: relative;
+		display: inline-block;
+	}
+	.dolor-tinta {
+		display: inline-block;
+		opacity: 0.7;
+	}
+	/* La tacha es un elemento HTML (no un trazo SVG): scaleX se compone en la GPU. */
+	.tacha {
+		position: absolute;
+		left: -0.15em;
+		right: -0.15em;
+		top: 54%;
+		height: 2px;
+		border-radius: 2px;
+		background: var(--color-accent);
+		transform-origin: left center;
+		/* En móvil el dolor puede partirse en dos líneas: una tacha a media altura no tendría sentido. */
+		display: none;
+	}
+	.respuesta {
+		display: flex;
+		gap: 0.6rem;
+		align-items: flex-start;
+		font-size: 1.02rem;
+		line-height: 1.5;
+	}
+	.flecha {
+		flex: none;
+		display: inline-flex;
+		width: 1.15rem;
+		height: 1.15rem;
+		margin-top: 0.18rem;
+	}
+	.flecha svg {
+		width: 100%;
+		height: 100%;
+	}
+	.flecha path {
+		stroke-dasharray: 1;
+		stroke-dashoffset: 0;
+	}
+
+	/* ---------- Escritorio alto: panel anclado ---------- */
+	@media (min-width: 1024px) and (min-height: 760px) {
+		.pista {
+			/* Tramo de scroll: una pantalla de panel + ~40svh por fila. */
+			height: calc(100svh + var(--n) * 40svh);
+			view-timeline-name: --problemas;
+		}
+		.panel {
+			position: sticky;
+			top: 0;
+			height: 100svh;
+			justify-content: center;
+			gap: clamp(1.75rem, 4svh, 2.75rem);
+			/* Deja libre la cabecera fija del sitio. */
+			padding-block: 88px 40px;
+		}
+		.fila {
+			grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+			align-items: center;
+			gap: 2.5rem;
+			padding-block: clamp(0.85rem, 2.2svh, 1.3rem);
+		}
+		.dolor {
+			font-size: clamp(1.3rem, 1.95vw, 1.6rem);
+			white-space: nowrap;
+		}
+		.tacha {
+			display: block;
+		}
+		.respuesta {
+			font-size: 1.05rem;
+		}
+	}
+
+	/* ---------- Animación ligada al scroll (CSS puro) ---------- */
+	/* Longhands + regla aparte con :where(): el minificador no puede fundir animation-timeline en el atajo. */
+	@supports (animation-timeline: view()) {
+		@media all /* sin-preferencia */ {
+			/* Móvil: cada fila tiene su propia línea de tiempo al cruzar la pantalla. */
+			.fila {
+				view-timeline-name: --fila;
+			}
+			.dolor-tinta {
+				animation-name: atenuar;
+				animation-timing-function: linear;
+				animation-fill-mode: both;
+			}
+			.respuesta-txt {
+				animation-name: resolver;
+				animation-timing-function: var(--ease-out);
+				animation-fill-mode: both;
+			}
+			.flecha path {
+				animation-name: trazar;
+				animation-timing-function: linear;
+				animation-fill-mode: both;
+			}
+			:where(.fila) .dolor-tinta {
+				animation-duration: auto;
+				animation-timeline: --fila;
+				animation-range: cover 30% cover 45%;
+			}
+			:where(.fila) .respuesta-txt,
+			:where(.fila) .flecha path {
+				animation-duration: auto;
+				animation-timeline: --fila;
+				animation-range: entry 70% cover 38%;
+			}
+		}
+
+		@media all /* sin-preferencia */ and (min-width: 1024px) and (min-height: 760px) {
+			.fila {
+				view-timeline-name: none;
+			}
+			.tacha {
+				animation-name: tachar;
+				animation-timing-function: var(--ease-out);
+				animation-fill-mode: both;
+			}
+			:where(.fila) .tacha {
+				animation-duration: auto;
+				animation-timeline: --problemas;
+				animation-range: var(--r-tacha);
+			}
+			:where(.fila) .dolor-tinta {
+				animation-timeline: --problemas;
+				animation-range: var(--r-tenue);
+			}
+			:where(.fila) .respuesta-txt,
+			:where(.fila) .flecha path {
+				animation-timeline: --problemas;
+				animation-range: var(--r-resuelve);
+			}
+		}
+	}
+
+	@keyframes atenuar {
+		from { opacity: 1; }
+		to { opacity: 0.7; }
+	}
+	@keyframes tachar {
+		from { transform: scaleX(0); }
+		to { transform: scaleX(1); }
+	}
+	@keyframes resolver {
+		from { opacity: 0; transform: translateX(-14px); }
+		to { opacity: 1; transform: none; }
+	}
+	@keyframes trazar {
+		from { stroke-dashoffset: 1; }
+		to { stroke-dashoffset: 0; }
+	}
+	.respuesta-txt {
+		display: inline-block;
+	}
+
+	/* Movimiento reducido (desactivado por decisión del dueño; ver src/data/movimiento.ts):
+	   sin desplazamiento, solo fundidos. */
+	@media (prefers-reduced-motion: reduce) and (max-width: 0px) {
+		@supports (animation-timeline: view()) {
+			.respuesta-txt { animation-name: fade; }
+			.tacha { animation-name: fade; }
+		}
+	}
+</style>
+
+<script>
+	import { movimientoReducido } from '../data/movimiento';
+	import { scroll, inView, animate } from 'motion';
+
+	// Respaldo para navegadores sin animation-timeline (Firefox, Safari antiguo):
+	// mismas curvas y rangos, calculados con Motion a partir del scroll nativo (compatible con Lenis).
+	const quieto = movimientoReducido();
+	const soporta = window.CSS?.supports?.('animation-timeline: view()');
+	const pista = document.querySelector<HTMLElement>('[data-pista]');
+
+	if (pista && !quieto && !soporta) {
+		const anclado = window.matchMedia('(min-width: 1024px) and (min-height: 760px)');
+		const par = (s?: string) => (s ?? '0,0').split(',').map((n) => Number(n) / 100);
+		const filas = [...pista.querySelectorAll<HTMLElement>('[data-fila]')].map((li) => ({
+			li,
+			tinta: li.querySelector<HTMLElement>('.dolor-tinta')!,
+			tacha: li.querySelector<HTMLElement>('.tacha')!,
+			txt: li.querySelector<HTMLElement>('.respuesta-txt')!,
+			flecha: li.querySelector<SVGPathElement>('.flecha path')!,
+			rTacha: par(li.dataset.tacha),
+			rTenue: par(li.dataset.tenue),
+			rResuelve: par(li.dataset.resuelve)
+		}));
+		const easeOut = (t: number) => 1 - Math.pow(1 - t, 4);
+		const tramo = (p: number, [a, b]: number[]) => Math.min(1, Math.max(0, (p - a) / (b - a)));
+
+		let limpiar: (() => void)[] = [];
+		const montar = () => {
+			limpiar.forEach((f) => f());
+			limpiar = [];
+			if (anclado.matches) {
+				// El rango `contain` de la pista equivale a 'start start' → 'end end'.
+				const pintar = (p: number) => {
+					for (const f of filas) {
+						const t = easeOut(tramo(p, f.rTacha));
+						const d = tramo(p, f.rTenue);
+						const r = easeOut(tramo(p, f.rResuelve));
+						f.tacha.style.transform = `scaleX(${t})`;
+						f.tinta.style.opacity = String(1 - 0.3 * d);
+						f.txt.style.opacity = String(r);
+						f.txt.style.transform = `translateX(${(-14 * (1 - r)).toFixed(2)}px)`;
+						f.flecha.style.strokeDashoffset = String(1 - tramo(p, f.rResuelve));
+					}
+				};
+				pintar(0);
+				limpiar.push(scroll(pintar, { target: pista, offset: ['start start', 'end end'] }));
+			} else {
+				for (const f of filas) {
+					f.tacha.style.transform = '';
+					f.txt.style.opacity = '0';
+					f.txt.style.transform = 'translateX(-14px)';
+					f.flecha.style.strokeDashoffset = '1';
+					f.tinta.style.opacity = '1';
+					const parar = inView(
+						f.li,
+						() => {
+							animate(f.txt, { opacity: 1, transform: 'translateX(0px)' }, { duration: 0.6, ease: [0.23, 1, 0.32, 1] });
+							animate(f.flecha, { strokeDashoffset: 0 }, { duration: 0.5, ease: [0.23, 1, 0.32, 1] });
+							animate(f.tinta, { opacity: 0.7 }, { duration: 0.6, delay: 0.15 });
+							parar();
+						},
+						{ amount: 0.6 }
+					);
+					limpiar.push(parar);
+				}
+			}
+		};
+		montar();
+		anclado.addEventListener('change', montar);
+	}
+</script>
