@@ -1,0 +1,907 @@
+---
+import Seccion from './Seccion.astro';
+
+/*
+ Catálogo de soluciones. Son capacidades (lo que se puede construir), no casos de clientes.
+ Íconos: SVG propio, viewBox 64, trazo 1.5.
+   .t  → trazo que se "arma" (se dibuja) cuando la tarjeta entra.
+   .p  → punto relleno que aparece con un fundido al entrar.
+   .h  → detalle de acento que se dibuja al pasar el cursor (o con foco de teclado).
+   .luz→ nodo que se enciende al pasar el cursor.
+ Colores: .c-a muted (línea principal), .c-b dim (secundaria), .c-x acento.
+*/
+const iconos = {
+	medida: `
+		<rect class="t c-a" pathLength="1" x="8" y="9" width="48" height="35" rx="3"/>
+		<path class="t c-b" pathLength="1" d="M8 17h48"/>
+		<rect class="t c-b" pathLength="1" x="14" y="23" width="14" height="15" rx="1.5"/>
+		<path class="t c-b" pathLength="1" d="M33 25h17M33 30.5h12M33 36h15"/>
+		<path class="t c-x" pathLength="1" d="M8 52h48"/>
+		<path class="t c-x" pathLength="1" d="M8 49v6M20 50.5v3M32 49v6M44 50.5v3M56 49v6"/>
+		<path class="h c-x" pathLength="1" d="M17 31l3 3 5-6"/>`,
+	movil: `
+		<rect class="t c-a" pathLength="1" x="18" y="5" width="28" height="54" rx="5"/>
+		<path class="t c-b" pathLength="1" d="M27 10h10"/>
+		<rect class="t c-b" pathLength="1" x="23" y="17" width="18" height="12" rx="1.5"/>
+		<path class="t c-b" pathLength="1" d="M23 35h18M23 40h12"/>
+		<rect class="t c-x" pathLength="1" x="23" y="46" width="18" height="5" rx="2.5"/>
+		<circle class="luz c-xf" cx="48" cy="12" r="2.5"/>
+		<path class="h c-x" pathLength="1" d="M27 24l3-3 3 3 4-5"/>`,
+	integra: `
+		<circle class="t c-b" pathLength="1" cx="12" cy="13" r="5"/>
+		<circle class="t c-b" pathLength="1" cx="52" cy="13" r="5"/>
+		<circle class="t c-b" pathLength="1" cx="12" cy="51" r="5"/>
+		<circle class="t c-b" pathLength="1" cx="52" cy="51" r="5"/>
+		<path class="t c-b" pathLength="1" d="M15.6 16.6L25 26M48.4 16.6L39 26M15.6 47.4L25 38M48.4 47.4L39 38"/>
+		<path class="h c-x" pathLength="1" d="M15.6 16.6L25 26"/>
+		<path class="h c-x" pathLength="1" d="M39 38l9.4 9.4"/>
+		<rect class="t c-x" pathLength="1" x="25" y="25" width="14" height="14" rx="2.5"/>
+		<path class="t c-a" pathLength="1" d="M29.5 32h5"/>`,
+	automatiza: `
+		<rect class="t c-a" pathLength="1" x="5" y="26" width="14" height="12" rx="2"/>
+		<path class="t c-b" pathLength="1" d="M19 32h5"/>
+		<path class="t c-a" pathLength="1" d="M32 24l8 8-8 8-8-8z"/>
+		<path class="t c-b" pathLength="1" d="M40 32h5"/>
+		<circle class="t c-x" pathLength="1" cx="51.5" cy="32" r="6.5"/>
+		<path class="t c-b" pathLength="1" d="M12 26V15h39.5v10"/>
+		<path class="t c-b" pathLength="1" d="M48.5 22l3 3 3-3"/>
+		<path class="t c-b" pathLength="1" d="M12 38v11h20v-9"/>
+		<path class="h c-x" pathLength="1" d="M48.5 32l2.2 2.2 4-4.6"/>`,
+	nube: `
+		<path class="t c-a" pathLength="1" d="M19 32h27a8 8 0 0 0 0-16a12 12 0 0 0-23-2a9 9 0 0 0-4 18z"/>
+		<path class="t c-x" pathLength="1" d="M32 32v7"/>
+		<rect class="t c-b" pathLength="1" x="19" y="39" width="26" height="8" rx="1.5"/>
+		<rect class="t c-b" pathLength="1" x="19" y="49" width="26" height="8" rx="1.5"/>
+		<circle class="p c-xf" cx="24" cy="43" r="1.25"/>
+		<circle class="p c-xf" cx="24" cy="53" r="1.25"/>
+		<path class="t c-b" pathLength="1" d="M31 43h9M31 53h9"/>
+		<path class="h c-x" pathLength="1" d="M32 28V19M28.5 22.5L32 19l3.5 3.5"/>`,
+	web: `
+		<rect class="t c-a" pathLength="1" x="6" y="10" width="52" height="38" rx="3"/>
+		<path class="t c-b" pathLength="1" d="M6 18h52"/>
+		<circle class="p c-xf" cx="11" cy="14" r="1.2"/>
+		<circle class="p c-xf" cx="15.5" cy="14" r="1.2"/>
+		<rect class="t c-b" pathLength="1" x="12" y="24" width="18" height="18" rx="1.5"/>
+		<path class="t c-b" pathLength="1" d="M35 26h17M35 31h12"/>
+		<rect class="t c-x" pathLength="1" x="35" y="36" width="14" height="6" rx="3"/>
+		<path class="t c-x" pathLength="1" d="M24 56h16"/>
+		<path class="h c-x" pathLength="1" d="M16 37l4-5 3 3 4-5"/>`,
+	moderniza: `
+		<rect class="p c-b punteado" x="5" y="20" width="20" height="24" rx="2"/>
+		<path class="t c-b" pathLength="1" d="M10 27h10M10 32h7"/>
+		<path class="t c-b" pathLength="1" d="M29 32h10M35.5 28L39.5 32l-4 4"/>
+		<path class="h c-x" pathLength="1" d="M29 32h10M35.5 28L39.5 32l-4 4"/>
+		<rect class="t c-a" pathLength="1" x="44" y="15" width="15" height="9.5" rx="1.5"/>
+		<rect class="t c-a" pathLength="1" x="44" y="27.25" width="15" height="9.5" rx="1.5"/>
+		<rect class="t c-a" pathLength="1" x="44" y="39.5" width="15" height="9.5" rx="1.5"/>
+		<path class="t c-x" pathLength="1" d="M47.5 19.75h5M47.5 32h5M47.5 44.25h5"/>`
+};
+
+const soluciones = [
+	{
+		titulo: 'Software a la medida',
+		texto: 'Sistemas hechos para cómo trabaja su negocio, no plantillas que lo obligan a adaptarse.',
+		ejemplos: ['Punto de venta e inventario', 'Portales para sus clientes', 'Citas, pedidos y reservas', 'Paneles para su operación'],
+		ideal: 'negocios cuyos procesos no caben en un sistema genérico.',
+		icono: iconos.medida
+	},
+	{
+		titulo: 'Sitios web y tiendas en línea',
+		texto: 'Una página que vende por usted: rápida, clara y fácil de encontrar en Google, con catálogo, pagos en línea y pedidos por WhatsApp.',
+		ideal: 'negocios que quieren conseguir clientes por internet.',
+		icono: iconos.web
+	},
+	{
+		titulo: 'Aplicaciones móviles',
+		texto: 'Una app para que sus clientes compren, agenden o den seguimiento a su pedido desde el celular, y para que su equipo trabaje desde la calle.',
+		ideal: 'negocios que quieren estar en el bolsillo de sus clientes.',
+		icono: iconos.movil
+	},
+	{
+		titulo: 'Integraciones entre sistemas',
+		texto: 'Que su sistema contable, su tienda, su facturación y WhatsApp se pasen la información solos, sin copiar datos a mano.',
+		ideal: 'empresas con varios sistemas que no se hablan.',
+		icono: iconos.integra
+	},
+	{
+		titulo: 'Automatización de procesos',
+		texto: 'Las tareas que hoy se hacen a mano, convertidas en flujos automáticos con aprobaciones, avisos y registro de quién hizo qué.',
+		ideal: 'áreas que viven entre hojas de cálculo y correos.',
+		icono: iconos.automatiza
+	},
+	{
+		titulo: 'Nube, seguridad y respaldos',
+		texto: 'Su sistema publicado en una nube segura, con respaldos diarios, alertas y cada mejora probada antes de llegar a sus clientes.',
+		ideal: 'negocios que no pueden darse el lujo de detenerse.',
+		icono: iconos.nube
+	},
+	{
+		titulo: 'Modernización',
+		texto: 'Su sistema antiguo renovado y llevado a la nube por etapas, sin detener la operación ni perder su información.',
+		ideal: 'sistemas viejos que ya frenan al negocio.',
+		icono: iconos.moderniza
+	}
+];
+
+const titulo = 'Lo que construimos para que su negocio crezca';
+const resalta = 'para que su negocio crezca';
+const intro =
+	'Siete herramientas, un solo objetivo. Usamos solo las que su meta necesita, y cada una se mide por lo que mejora en su negocio.';
+const [antes, despues] = titulo.split(resalta);
+const dos = (n: number) => String(n).padStart(2, '0');
+---
+
+<!--
+ Dos modos con el mismo HTML:
+ - Retícula (por defecto: sin JS, móvil, pantallas bajas, .sin-animar): el catálogo de siempre.
+ - Mazo 3D (escritorio ≥1024×700 con JS): el script pone .activo en [data-mazo]. La sección se vuelve una
+   pista alta con una escena fija (sticky): a la izquierda el título y un índice; a la derecha las tarjetas
+   apiladas en profundidad. El scroll mueve la "cámara" por la pila: la activa al frente, las siguientes
+   esperan detrás y las ya vistas pasan junto a la cámara y se desvanecen.
+ El título no se pasa a Seccion: se dibuja aquí (mismo marcado) para que pueda quedarse fijo en el mazo.
+-->
+<Seccion id="servicios" intensidad="minimo">
+	<div class="mazo" data-mazo style={`--n:${soluciones.length}`}>
+		<div class="escena flex flex-col gap-12">
+			<div class="lateral flex flex-col gap-10">
+				<div class="reveal flex max-w-[42rem] flex-col gap-4">
+					<h2 class="text-balance font-display text-[clamp(2rem,3.8vw,2.9rem)] font-medium leading-[1.08] tracking-[-0.02em]">
+						{antes}<span class="resalta">{resalta}</span>{despues}
+					</h2>
+					<span aria-hidden="true" class="linea-scroll h-px w-12 bg-line-hi" />
+					<p class="text-pretty text-[1.08rem] text-muted">{intro}</p>
+				</div>
+
+				<!-- Índice del mazo: solo existe a la vista en modo mazo (en la retícula todo se ve a la vez). -->
+				<nav class="indice" aria-label="Herramientas para crecer" data-indice>
+					<p class="indice-rotulo font-mono text-[13px] text-dim">herramientas para crecer</p>
+					<div class="indice-cuerpo">
+						<span aria-hidden="true" class="riel"><span class="riel-lleno" data-riel /></span>
+						<ol class="flex flex-col">
+							{
+								soluciones.map((s, i) => (
+									<li>
+										<button type="button" class="indice-item" data-ir={i} aria-current={i === 0 ? 'step' : undefined}>
+											<span class="tic" aria-hidden="true" />
+											<span class="font-mono text-[13px]">{dos(i + 1)}</span>
+											<span class="indice-nombre">{s.titulo}</span>
+										</button>
+									</li>
+								))
+							}
+						</ol>
+					</div>
+				</nav>
+			</div>
+
+			<div class="escenario">
+				<ul class="catalogo grid gap-4 md:grid-cols-2 lg:grid-cols-3" data-catalogo>
+					{
+						soluciones.map((s, i) => {
+							const destacada = i === 0;
+							return (
+								<li
+									data-serv
+									class:list={[
+										'serv',
+										destacada && 'md:col-span-2 destacada',
+										i === soluciones.length - 1 && 'lg:col-span-2'
+									]}
+								>
+									<article class="tarjeta" data-giro>
+										<span aria-hidden="true" class="marco" />
+										<span aria-hidden="true" class="fondo-cara" />
+										<div
+											class:list={[
+												'cara',
+												destacada ? 'flex flex-col gap-x-10 gap-y-6 p-[clamp(24px,3.2vw,36px)] md:grid md:grid-cols-[1.15fr_1fr]' : 'flex flex-col p-6'
+											]}
+										>
+											<div class="capa3d flex flex-col gap-4">
+												<span aria-hidden="true" class:list={['icono', destacada && 'icono-grande']}>
+													<svg viewBox="0 0 64 64" fill="none" set:html={s.icono} />
+												</span>
+												<h3
+													class:list={[
+														destacada
+															? 'text-balance font-display font-medium leading-tight tracking-[-0.02em] text-[clamp(1.6rem,2.8vw,2.1rem)]'
+															: 'titulo-serv text-balance font-sans font-semibold leading-tight text-[1.2rem]'
+													]}
+												>
+													{s.titulo}
+												</h3>
+												<p class:list={['texto-serv text-pretty text-muted', destacada && 'text-[1.08rem]']}>{s.texto}</p>
+											</div>
+
+											{destacada ? (
+												<div class="flex flex-col">
+													<ul class="flex flex-col">
+														{s.ejemplos?.map((e) => (
+															<li class="flex items-center gap-3 border-t border-line py-3 text-[1.02rem] first:border-t-0 md:first:border-t">
+																<svg aria-hidden="true" viewBox="0 0 16 16" class="size-4 shrink-0 text-accent">
+																	<path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+																</svg>
+																{e}
+															</li>
+														))}
+													</ul>
+													<p class="ideal mt-auto text-pretty border-t border-line pt-4 text-[0.88rem] text-muted">
+														<span class="text-ink">Ideal para</span> {s.ideal}
+													</p>
+												</div>
+											) : (
+												<p class="ideal mt-5 text-pretty border-t border-line pt-4 text-[0.88rem] text-muted">
+													<span class="text-ink">Ideal para</span> {s.ideal}
+												</p>
+											)}
+
+											<span aria-hidden="true" class="folio font-mono text-[12px] text-dim">
+												{dos(i + 1)} / {dos(soluciones.length)}
+											</span>
+											<svg aria-hidden="true" viewBox="0 0 16 16" class="flecha">
+												<path d="M5 11l6-6M6 5h5v5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+											</svg>
+											<a class="cubre" href="#contacto" aria-label={`Hablemos de: ${s.titulo}`} />
+										</div>
+									</article>
+								</li>
+							);
+						})
+					}
+				</ul>
+			</div>
+		</div>
+	</div>
+</Seccion>
+
+<style>
+	/* Profundidad compartida: la retícula de tarjetas es el escenario 3D (punto de fuga al centro). */
+	.catalogo {
+		perspective: 1400px;
+	}
+	.serv {
+		transform-style: preserve-3d;
+	}
+
+	/* Esquina recortada (arriba a la derecha). Marco y cara son dos capas planas detrás del contenido:
+	   así el recorte (clip-path aplana el 3D) no le quita profundidad al ícono. La cara, inset 1px y
+	   con el mismo corte, deja visible 1px de marco también sobre la diagonal. */
+	.tarjeta {
+		--corte: 22px;
+		--borde: var(--color-line);
+		position: relative;
+		height: 100%;
+		transform-style: preserve-3d;
+	}
+	.marco,
+	.fondo-cara {
+		position: absolute;
+	}
+	.marco {
+		inset: 0;
+		background: var(--borde);
+		clip-path: polygon(0 0, calc(100% - var(--corte)) 0, 100% var(--corte), 100% 100%, 0 100%);
+		transition: background-color 200ms ease;
+	}
+	/* Luz de borde: un disco plano de acento, de canto duro, que sigue al puntero (--mx/--my los pone el
+	   script). Vive dentro del marco, así que el recorte lo deja ver solo en la línea de 1px. */
+	.marco::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: radial-gradient(circle 84px at var(--mx, -200px) var(--my, -200px), var(--color-accent) 0 99%, transparent 100%);
+		opacity: 0;
+		transition: opacity 200ms ease;
+	}
+	.fondo-cara {
+		inset: 1px;
+		background: var(--color-surface);
+		/* 0.6px menos de corte: así el borde diagonal mide ~1px, igual que los rectos. */
+		clip-path: polygon(0 0, calc(100% - var(--corte) + 0.6px) 0, 100% calc(var(--corte) - 0.6px), 100% 100%, 0 100%);
+	}
+	.cara {
+		position: relative;
+		height: 100%;
+		transform-style: preserve-3d;
+	}
+	.capa3d {
+		transform-style: preserve-3d;
+	}
+	/* Ícono: el envoltorio HTML es el que se inclina (Chrome compone transform en HTML, no en <g>). */
+	.icono {
+		display: block;
+		width: 60px;
+		height: 60px;
+		transform-origin: 40% 85%;
+		transition: transform 400ms var(--ease-out);
+	}
+	.icono-grande {
+		--trazo: 1.26;
+		width: 76px;
+		height: 76px;
+	}
+	.icono svg {
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+	}
+	.icono :global(:is(path, rect, circle):not(.p, .luz)) {
+		/* 1.6 en un viewBox de 64 dibujado a 60px ≈ 1.5px reales. */
+		stroke-width: var(--trazo, 1.6);
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.icono :global(.c-a) { stroke: var(--color-muted); }
+	.icono :global(.c-b) { stroke: var(--color-dim); }
+	.icono :global(.c-x) { stroke: var(--color-accent); }
+	.icono :global(.c-xf) { fill: var(--color-accent); }
+	.icono :global(.punteado) {
+		fill: none;
+		stroke-width: var(--trazo, 1.6);
+		stroke-dasharray: 3 3;
+	}
+	/* Detalles de hover: ocultos en reposo. */
+	.icono :global(.h) {
+		stroke-dasharray: 1;
+		stroke-dashoffset: 1;
+		transition: stroke-dashoffset 360ms var(--ease-out);
+	}
+	.icono :global(.luz) {
+		opacity: 0;
+		transition: opacity 200ms ease;
+	}
+
+	.flecha {
+		position: absolute;
+		top: 12px;
+		right: calc(var(--corte) + 12px);
+		width: 16px;
+		height: 16px;
+		color: var(--color-dim);
+		transition:
+			transform 200ms var(--ease-out),
+			color 200ms ease;
+	}
+
+	/* Toda la tarjeta es un solo enlace (una parada de tabulación por tarjeta). */
+	.cubre {
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+	}
+	.cubre:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: -5px;
+	}
+
+	/* Estados activos: hover (solo puntero fino) y foco de teclado comparten el mismo dibujo.
+	   La inclinación de la tarjeta la pone el script (rAF, solo mientras el puntero está encima). */
+	@media (hover: hover) and (pointer: fine) {
+		.serv:hover .tarjeta { --borde: var(--color-line-hi); }
+		.serv:hover .marco::before { opacity: 1; }
+		/* El ícono se despega del plano de la tarjeta: paralaje real al inclinarse. */
+		.serv:hover .icono { transform: translateZ(20px) translateY(-3px) rotate(-6deg); }
+		.serv:hover .icono :global(.h) { stroke-dashoffset: 0; }
+		.serv:hover .icono :global(.luz) { opacity: 1; }
+		.serv:hover .flecha { color: var(--color-accent); transform: translate(2px, -2px); }
+	}
+	.serv:has(.cubre:focus-visible) .tarjeta { --borde: var(--color-accent); }
+	.serv:has(.cubre:focus-visible) .marco::before { opacity: 0; }
+	.serv:has(.cubre:focus-visible) .icono :global(.h) { stroke-dashoffset: 0; }
+	.serv:has(.cubre:focus-visible) .icono :global(.luz) { opacity: 1; }
+	.serv:has(.cubre:focus-visible) .flecha { color: var(--color-accent); }
+
+	/* Entrada: oculto solo cuando hay JS; si Motion no llegó (.sin-animar), todo visible. */
+	:global(.js) .serv {
+		opacity: 0;
+	}
+	:global(.sin-animar) .serv {
+		opacity: 1;
+	}
+
+	/* Piezas que solo existen en el mazo. */
+	.indice,
+	.folio {
+		display: none;
+	}
+
+	/* ───────────── Modo mazo 3D (lo activa el script; solo escritorio ≥1024×700) ───────────── */
+	.mazo.activo {
+		/* Pista: la escena fija + 70svh por cada cambio de tarjeta + un respiro al inicio y al final. */
+		height: calc(100svh - var(--cab, 64px) + (var(--n) - 1) * 70svh + 40svh);
+	}
+	.mazo.activo .escena {
+		position: sticky;
+		top: var(--cab, 64px);
+		height: calc(100svh - var(--cab, 64px));
+		display: grid;
+		grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
+		align-items: center;
+		gap: clamp(40px, 5vw, 72px);
+	}
+	.mazo.activo .lateral {
+		gap: clamp(24px, 4.5svh, 44px);
+	}
+	.mazo.activo .indice {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+	.indice-cuerpo {
+		position: relative;
+		padding-left: 18px;
+	}
+	/* Riel de progreso: línea de 1px que se llena en petróleo (scaleY lo pone el script). */
+	.riel {
+		position: absolute;
+		left: 0;
+		top: 6px;
+		bottom: 6px;
+		width: 1px;
+		background: var(--color-line);
+	}
+	.riel-lleno {
+		position: absolute;
+		inset: 0;
+		background: var(--color-accent);
+		transform-origin: top center;
+		transform: scaleY(0);
+	}
+	.indice-item {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		width: 100%;
+		min-height: clamp(32px, 4.6svh, 40px);
+		padding: 0;
+		text-align: left;
+		color: var(--color-dim);
+		cursor: pointer;
+		transition: color 200ms ease;
+	}
+	.indice-nombre {
+		font-size: 0.95rem;
+	}
+	.indice-item:hover {
+		color: var(--color-muted);
+	}
+	.indice-item[aria-current] {
+		color: var(--color-ink);
+	}
+	/* Marca de acento a la izquierda del activo, sobre el riel. */
+	.tic {
+		position: absolute;
+		left: -18px;
+		top: 50%;
+		width: 9px;
+		height: 1px;
+		margin-left: -4px;
+		background: var(--color-accent);
+		opacity: 0;
+		transform: scaleX(0.3);
+		transition:
+			opacity 200ms ease,
+			transform 300ms var(--ease-out);
+	}
+	.indice-item[aria-current] .tic {
+		opacity: 1;
+		transform: scaleX(1);
+	}
+	.indice-item:focus-visible {
+		outline-offset: 4px;
+		border-radius: 4px;
+	}
+
+	/* Escenario: todas las tarjetas en la misma celda, ordenadas en profundidad por el script. */
+	.mazo.activo .escenario {
+		height: 100%;
+		display: flex;
+		align-items: center;
+	}
+	.mazo.activo .catalogo {
+		position: relative;
+		width: 100%;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas: 'pila';
+		gap: 0;
+		transform-style: preserve-3d;
+		perspective: 1600px;
+		perspective-origin: 30% 40%;
+	}
+	.mazo.activo .serv {
+		grid-area: pila;
+		align-self: center;
+		justify-self: start;
+		width: calc(100% - 96px);
+		height: clamp(350px, 47svh, 420px);
+		transform-origin: 50% 50%;
+		pointer-events: none;
+	}
+	.mazo.activo .serv.destacada {
+		width: calc(100% - 64px);
+	}
+	/* Solo la tarjeta del frente responde al puntero (las de atrás y las que ya pasaron no tapan clics). */
+	.mazo.activo .serv[data-frente] {
+		pointer-events: auto;
+	}
+	.mazo.activo.fijo .serv {
+		will-change: transform, opacity;
+	}
+	.mazo.activo .titulo-serv {
+		font-size: 1.65rem;
+		font-weight: 600;
+	}
+	.mazo.activo .serv:not(.destacada) .texto-serv {
+		font-size: 1.12rem;
+		max-width: 34em;
+	}
+	.mazo.activo .serv:not(.destacada) .icono {
+		width: 68px;
+		height: 68px;
+	}
+	.mazo.activo .destacada .cara > div > ul > li {
+		padding-block: 0.6rem;
+	}
+	.mazo.activo .serv:not(.destacada) .capa3d {
+		margin-bottom: 1.25rem;
+	}
+	.mazo.activo .ideal {
+		margin-top: auto;
+	}
+	.mazo.activo .folio {
+		display: block;
+		position: absolute;
+		left: clamp(24px, 3.2vw, 36px);
+		bottom: 12px;
+		letter-spacing: 0.04em;
+	}
+	.mazo.activo .serv:not(.destacada) .folio {
+		left: 24px;
+	}
+	.mazo.activo .cara {
+		padding-bottom: 40px;
+	}
+
+	@media (prefers-reduced-motion: reduce) and (max-width: 0px) {
+		.icono,
+		.flecha {
+			transition-property: none;
+		}
+		.serv:hover .icono,
+		.serv:hover .flecha {
+			transform: none;
+		}
+	}
+</style>
+
+<script>
+	import { movimientoReducido } from '../data/movimiento';
+	import { animate, inView, scroll } from 'motion';
+
+	const html = document.documentElement;
+	const mazo = document.querySelector<HTMLElement>('[data-mazo]');
+	const catalogo = document.querySelector<HTMLElement>('[data-catalogo]');
+	const reducido = movimientoReducido();
+	const easeOut = [0.23, 1, 0.32, 1] as const;
+	const items = catalogo ? [...catalogo.querySelectorAll<HTMLElement>('[data-serv]')] : [];
+	const N = items.length;
+
+	// El mazo necesita pantalla ancha y alta; en lo demás queda la retícula de siempre.
+	const pantallaMazo = window.matchMedia('(min-width: 1024px) and (min-height: 700px)');
+	let enMazo = false;
+
+	// Ícono "se arma": trazos sin dibujar hasta que su tarjeta aparece.
+	const dibujados = new Set<HTMLElement>();
+	const dibujar = (el: HTMLElement, retraso = 0) => {
+		if (dibujados.has(el)) return;
+		dibujados.add(el);
+		if (reducido) return;
+		const trazos = [...el.querySelectorAll<SVGElement>('.icono .t')];
+		trazos.forEach((t, k) => {
+			animate(t, { strokeDashoffset: [1, 0] }, { duration: 0.55, ease: easeOut, delay: retraso + 0.14 + Math.min(k, 6) * 0.035 });
+		});
+		const puntos = el.querySelectorAll<SVGElement>('.icono .p');
+		if (puntos.length) animate(puntos, { opacity: [0, 1] }, { duration: 0.3, ease: easeOut, delay: retraso + 0.45 });
+	};
+	const terminarTrazos = () => {
+		items.forEach((el) => {
+			dibujados.add(el);
+			el.querySelectorAll<SVGElement>('.icono .t').forEach((t) => (t.style.strokeDashoffset = '0'));
+			el.querySelectorAll<SVGElement>('.icono .p').forEach((p) => (p.style.opacity = '1'));
+		});
+	};
+
+	if (catalogo && mazo && !html.classList.contains('sin-animar')) {
+		if (!reducido) {
+			catalogo.querySelectorAll<SVGElement>('.icono .t').forEach((t) => {
+				t.style.strokeDasharray = '1';
+				t.style.strokeDashoffset = '1';
+			});
+			catalogo.querySelectorAll<SVGElement>('.icono .p').forEach((p) => (p.style.opacity = '0'));
+		}
+
+		/* ───────── Retícula: entrada escalonada (como siempre) ───────── */
+		const huecos = [0, 0.1, 0.17, 0.225, 0.27, 0.305, 0.335];
+		const entrados = new Set<HTMLElement>();
+		let lote: HTMLElement[] = [];
+		let programado = false;
+		const lanzar = () => {
+			programado = false;
+			const grupo = lote.sort((a, b) => items.indexOf(a) - items.indexOf(b));
+			lote = [];
+			if (enMazo) return; // en el mazo, la opacidad y la posición las lleva el scroll
+			grupo.forEach((el, n) => {
+				entrados.add(el);
+				const retraso = reducido ? 0 : huecos[Math.min(n, huecos.length - 1)];
+				const lider = items.indexOf(el) === 0;
+				animate(
+					el,
+					reducido
+						? { opacity: [0, 1] }
+						: { opacity: [0, 1], transform: [`translateY(${lider ? 28 : 18}px)`, 'translateY(0px)'] },
+					{ duration: reducido ? 0.4 : lider ? 0.75 : 0.6, ease: easeOut, delay: retraso }
+				);
+				dibujar(el, retraso);
+			});
+		};
+		items.forEach((el) => {
+			const detener = inView(
+				el,
+				() => {
+					if (enMazo) return; // se reintenta si la ventana vuelve a la retícula
+					lote.push(el);
+					if (!programado) {
+						programado = true;
+						requestAnimationFrame(lanzar);
+					}
+					detener();
+				},
+				{ amount: 0.25 }
+			);
+		});
+
+		/* ───────── Mazo 3D ligado al scroll ───────── */
+		const riel = mazo.querySelector<HTMLElement>('[data-riel]');
+		const botones = [...mazo.querySelectorAll<HTMLButtonElement>('[data-ir]')];
+		const cabecera = document.querySelector<HTMLElement>('header');
+
+		// Medidas (solo al cambiar tamaño): inicio y largo del tramo fijo, respiro y paso entre tarjetas.
+		let inicio = 0, respiro = 0, paso = 1, alto = 0;
+		const medir = () => {
+			if (!enMazo) return;
+			const cab = cabecera?.offsetHeight ?? 64;
+			mazo.style.setProperty('--cab', `${cab}px`);
+			alto = window.innerHeight;
+			const r = mazo.getBoundingClientRect();
+			inicio = r.top + window.scrollY - cab;
+			const tramo = r.height - (alto - cab); // lo que dura fijo
+			respiro = alto * 0.2;
+			paso = Math.max(1, (tramo - 2 * respiro) / Math.max(1, N - 1));
+		};
+		const posicionDe = (i: number) => inicio + respiro + i * paso;
+
+		const caras = items.map((el) => el.querySelector<HTMLElement>('.cara')!);
+		let frente = -1;
+		let fijo = false;
+		const limitar = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+
+		// El scroll solo ELIGE la tarjeta (por tramos); el cambio entre una y otra es una animación con tiempo
+		// propio. Así, se detenga donde se detenga el scroll, la tarjeta del frente siempre queda completa.
+		// fVis = posición visual del mazo (0..N-1), animada hacia el índice elegido.
+		let fVis = 0;
+		let objetivo = -1;
+		let cambio: { stop: () => void } | null = null;
+
+		// Estado de cada tarjeta según su distancia d a la posición visual (d > 0: espera detrás; d < 0: ya pasó).
+		const pintarCartas = (f: number, y: number) => {
+			for (let i = 0; i < N; i++) {
+				const d = i - f;
+				let x: number, yy: number, z: number, ry: number, o: number, c: number;
+				if (d >= 0) {
+					const k = Math.min(d, 3.6);
+					x = 34 * k;
+					yy = -34 * k;
+					z = -120 * k;
+					ry = -8 * Math.min(d, 1);
+					// La cara sigue opaca (no se transparenta la pila); lo que se apaga es su contenido.
+					// Se ven hasta 3 detrás; la 4.ª se desvanece mientras llega a su lugar.
+					o = d <= 3 ? 1 : Math.max(0, 1 - (d - 3) / 0.6);
+					c = Math.max(0, 1 - 0.8 * d);
+				} else {
+					const t = Math.min(-d, 1);
+					x = -90 * t;
+					yy = 18 * t;
+					z = 200 * t;
+					ry = 3 * t;
+					// Sale rápido: el texto se va primero para no encimarse con el de la que llega.
+					o = Math.max(0, 1 - t / 0.5);
+					c = Math.max(0, 1 - t / 0.22);
+				}
+				const el = items[i];
+				el.style.transform = `translate3d(${x.toFixed(2)}px, ${yy.toFixed(2)}px, ${z.toFixed(2)}px) rotateY(${ry.toFixed(3)}deg)`;
+				el.style.opacity = o.toFixed(3);
+				caras[i].style.opacity = c.toFixed(3);
+				if (Math.abs(d) < 0.8 && y > inicio - alto * 0.5) dibujar(el);
+			}
+			if (riel) riel.style.transform = `scaleY(${(f / Math.max(1, N - 1)).toFixed(4)})`;
+		};
+
+		const marcarActivo = (activo: number) => {
+			if (activo !== frente) {
+				const antes = items[frente];
+				if (antes) {
+					delete antes.dataset.frente;
+					antes.dispatchEvent(new PointerEvent('pointerleave'));
+				}
+				items[activo].dataset.frente = '';
+				botones.forEach((b, i) => (i === activo ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
+				frente = activo;
+			}
+		};
+
+		const pintarMazo = (y: number, instantaneo = false) => {
+			// Tramo de scroll de cada tarjeta: el cambio ocurre a la mitad entre dos posiciones.
+			const nuevo = Math.round(limitar((y - inicio - respiro) / paso, 0, N - 1));
+			if (nuevo !== objetivo) {
+				objetivo = nuevo;
+				marcarActivo(nuevo);
+				cambio?.stop();
+				const distancia = Math.abs(nuevo - fVis);
+				if (instantaneo || reducido || distancia < 0.001) {
+					fVis = nuevo;
+					pintarCartas(fVis, y);
+				} else {
+					const anim = animate(fVis, nuevo, {
+						duration: Math.min(1.1, 0.6 + 0.12 * (distancia - 1)),
+						ease: [0.65, 0, 0.35, 1],
+						onUpdate: (v: number) => {
+							fVis = v;
+							pintarCartas(v, window.scrollY);
+						}
+					});
+					cambio = anim;
+				}
+			}
+			const ahoraFijo = y > inicio - alto && y < inicio + respiro * 2 + paso * (N - 1) + alto;
+			if (ahoraFijo !== fijo) {
+				mazo.classList.toggle('fijo', ahoraFijo);
+				fijo = ahoraFijo;
+			}
+		};
+
+		let detenerScroll: VoidFunction | null = null;
+		const entrarMazo = () => {
+			enMazo = true;
+			mazo.classList.add('activo');
+			medir();
+			pintarMazo(window.scrollY, true);
+			detenerScroll = scroll((_p: number, info: { y: { current: number } }) => pintarMazo(info.y.current));
+		};
+		const salirMazo = () => {
+			enMazo = false;
+			detenerScroll?.();
+			detenerScroll = null;
+			mazo.classList.remove('activo', 'fijo');
+			fijo = false;
+			items.forEach((el) => {
+				el.style.transform = '';
+				el.style.opacity = '1';
+				delete el.dataset.frente;
+			});
+			caras.forEach((c) => (c.style.opacity = ''));
+			cambio?.stop();
+			cambio = null;
+			objetivo = -1;
+			frente = -1;
+			terminarTrazos();
+		};
+		const decidir = () => {
+			if (pantallaMazo.matches && !enMazo) entrarMazo();
+			else if (!pantallaMazo.matches && enMazo) salirMazo();
+		};
+		decidir();
+		pantallaMazo.addEventListener('change', decidir);
+
+		// Cambios de alto de la página (fuentes, imágenes, ventana) mueven el tramo: se vuelve a medir.
+		new ResizeObserver(() => {
+			if (!enMazo) return;
+			medir();
+			objetivo = -1;
+			pintarMazo(window.scrollY, true);
+		}).observe(document.body);
+
+		const ir = (i: number) => {
+			const destino = posicionDe(i);
+			const lenis = (window as unknown as { lenis?: { scrollTo: (y: number, o?: object) => void } }).lenis;
+			if (lenis) lenis.scrollTo(destino, { duration: 0.9 + Math.min(4, Math.abs(i - frente)) * 0.15 });
+			else window.scrollTo({ top: destino, behavior: 'smooth' });
+		};
+		botones.forEach((b) => b.addEventListener('click', () => enMazo && ir(Number(b.dataset.ir))));
+		// Con teclado: si el foco llega a una tarjeta que no está al frente, el mazo la trae.
+		items.forEach((el, i) => {
+			el.addEventListener('focusin', () => {
+				if (enMazo && i !== frente) ir(i);
+			});
+		});
+	}
+
+	// Inclinación 3D hacia el puntero (solo puntero fino). La rotación se interpola con rAF mientras el
+	// puntero está encima y el bucle se apaga al asentarse; al salir, una transición CSS la devuelve a 0.
+	// En el mazo solo se inclina la tarjeta del frente (las demás no reciben el puntero).
+	const finos = window.matchMedia('(hover: hover) and (pointer: fine)');
+	if (catalogo && !movimientoReducido()) {
+		const MAX = 5; // grados
+		items.forEach((li) => {
+			const giro = li.querySelector<HTMLElement>('[data-giro]');
+			if (!giro) return;
+			let rect = li.getBoundingClientRect();
+			let rx = 0, ry = 0, s = 1;
+			let tx = 0, ty = 0, ts = 1;
+			let mx = -200, my = -200; // puntero relativo a la tarjeta (px), para la luz del borde
+			let cuadro = 0;
+			let encima = false;
+
+			const pintar = () => {
+				rx += (tx - rx) * 0.14;
+				ry += (ty - ry) * 0.14;
+				s += (ts - s) * 0.25;
+				giro.style.transform = `rotateX(${rx.toFixed(3)}deg) rotateY(${ry.toFixed(3)}deg) scale(${s.toFixed(4)})`;
+				giro.style.setProperty('--mx', `${mx.toFixed(1)}px`);
+				giro.style.setProperty('--my', `${my.toFixed(1)}px`);
+				const quieto = Math.abs(tx - rx) < 0.01 && Math.abs(ty - ry) < 0.01 && Math.abs(ts - s) < 0.0005;
+				cuadro = encima && !quieto ? requestAnimationFrame(pintar) : 0;
+			};
+			const despertar = () => {
+				if (!cuadro) cuadro = requestAnimationFrame(pintar);
+			};
+			const medir = () => (rect = li.getBoundingClientRect());
+
+			li.addEventListener('pointerenter', (e) => {
+				if (e.pointerType !== 'mouse' || !finos.matches) return;
+				if (mazo?.classList.contains('activo') && !('frente' in li.dataset)) return;
+				encima = true;
+				medir();
+				// Parte del ángulo que tenga en pantalla (por si sale y vuelve a entrar a mitad del regreso).
+				const t = getComputedStyle(giro).transform;
+				const m = new DOMMatrixReadOnly(t === 'none' ? undefined : t);
+				const grados = (v: number) => (Math.asin(Math.max(-1, Math.min(1, v))) * 180) / Math.PI;
+				ry = grados(m.m31);
+				rx = grados(m.m23);
+				giro.style.transition = 'none';
+				window.addEventListener('scroll', medir, { passive: true });
+			});
+			li.addEventListener('pointermove', (e) => {
+				if (!encima) return;
+				mx = e.clientX - rect.left;
+				my = e.clientY - rect.top;
+				const px = mx / rect.width - 0.5;
+				const py = my / rect.height - 0.5;
+				// "Mira" al puntero: el lado bajo el cursor se hunde.
+				ty = Math.max(-1, Math.min(1, px * 2)) * MAX;
+				tx = -Math.max(-1, Math.min(1, py * 2)) * MAX;
+				despertar();
+			});
+			li.addEventListener('pointerdown', () => {
+				if (!encima) return;
+				ts = 0.985;
+				despertar();
+			});
+			li.addEventListener('pointerup', () => {
+				ts = 1;
+				if (encima) despertar();
+			});
+			li.addEventListener('pointerleave', () => {
+				if (!encima) return;
+				encima = false;
+				cancelAnimationFrame(cuadro);
+				cuadro = 0;
+				window.removeEventListener('scroll', medir);
+				tx = ty = rx = ry = 0;
+				ts = s = 1;
+				giro.style.transition = 'transform 400ms var(--ease-out)';
+				giro.style.transform = '';
+			});
+		});
+	}
+</script>
