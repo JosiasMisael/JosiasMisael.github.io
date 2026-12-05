@@ -1,0 +1,250 @@
+@import 'tailwindcss';
+
+/* Sistema visual "Consultora + ingeniería + oscuro premium".
+   Fraunces (solo titulares ≥ 24px y marca) · Hanken Grotesk (texto y botones) · JetBrains Mono (etiquetas y código).
+   Sin degradados, sin sombras ni brillos. */
+@theme {
+	--color-bg: #0d131c;
+	--color-bg-alt: #111925;
+	--color-surface: #141c28;
+	--color-surface-hi: #1a2433;
+	--color-line: #263242;
+	--color-line-hi: #3a4656;
+	--color-ink: #eef1f4;
+	--color-muted: #aab4c2;
+	--color-dim: #8e99a8;
+	/* Petróleo claro: detalles técnicos y frases resaltadas (.resalta). Ver DESIGN.md. */
+	--color-accent: #5cc2b0;
+	/* Mostaza: SOLO antetítulo, frase clave y botón principal. */
+	--color-mostaza: #e0a82e;
+
+	--font-sans: 'Hanken Grotesk Variable', 'Hanken Grotesk Fallback', system-ui, sans-serif;
+	--font-display: 'Fraunces Variable', 'Fraunces Fallback', Georgia, serif;
+	--font-mono: 'JetBrains Mono Variable', 'JetBrains Mono Fallback', ui-monospace, monospace;
+
+	/* Curvas fuertes (las de serie son débiles). Fuente: filosofía de animación de Emil Kowalski. */
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* Fuentes de respaldo aproximando las métricas de las web fonts (contra Arial/Menlo); volver a medir si se nota salto al cargar:
+   mientras cargan, el texto ocupa casi lo mismo y no se reacomoda al cambiar de fuente. */
+@font-face {
+	font-family: 'Hanken Grotesk Fallback';
+	src: local('Arial');
+	size-adjust: 106.4%;
+	ascent-override: 91.2%;
+	descent-override: 22.6%;
+	line-gap-override: 0%;
+}
+@font-face {
+	font-family: 'Fraunces Fallback';
+	src: local('Georgia');
+	size-adjust: 108.7%;
+	ascent-override: 90.2%;
+	descent-override: 26.7%;
+	line-gap-override: 0%;
+}
+@font-face {
+	font-family: 'JetBrains Mono Fallback';
+	src: local('Menlo'), local('Courier New');
+	size-adjust: 99.7%;
+	ascent-override: 102.3%;
+	descent-override: 30.1%;
+	line-gap-override: 0%;
+}
+
+
+
+/* Keyframes globales. Van fuera de @theme a propósito: Tailwind v4 solo emite las de @theme cuando
+   se usa su utilidad animate-*, y sin ellas .reveal / .linea-scroll no animaban. */
+@keyframes rise {
+	from { opacity: 0; transform: translateY(28px); }
+	to { opacity: 1; transform: none; }
+}
+@keyframes draw-x {
+	from { transform: scaleX(0); }
+	to { transform: scaleX(1); }
+}
+@keyframes blink {
+	50% { opacity: 0; }
+}
+
+@layer base {
+	html {
+		color-scheme: dark;
+		scroll-behavior: smooth;
+		scroll-padding-top: 5rem;
+		background: var(--color-bg);
+	}
+	.font-display {
+		font-optical-sizing: auto;
+		font-weight: 500;
+		letter-spacing: -0.02em;
+	}
+	/* Resaltado de títulos de sección: cursiva 400 en petróleo (la mostaza queda para el hero). */
+	.resalta {
+		font-style: italic;
+		font-weight: 400;
+		color: var(--color-accent);
+	}
+	/* Frase clave: cursiva 400 en mostaza. */
+	.frase-clave {
+		font-style: italic;
+		font-weight: 400;
+		color: var(--color-mostaza);
+	}
+	body {
+		font-size: 17px;
+	}
+	body {
+		font-family: var(--font-sans);
+		color: var(--color-ink);
+		line-height: 1.6;
+	}
+	:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 3px;
+	}
+}
+
+/* Con Lenis activo, el suavizado lo hace Lenis (el smooth nativo pelearía con él). */
+html.scroll-suave {
+	scroll-behavior: auto;
+}
+
+/* Barra de progreso de lectura, arriba del todo. La escala en X la mueve Motion con el scroll. */
+.barra-progreso {
+	position: fixed;
+	inset: 0 0 auto 0;
+	height: 2px;
+	transform-origin: 0 50%;
+	transform: scaleX(0);
+	background: var(--color-accent);
+	z-index: 50;
+}
+
+/* Superficies del navegador con la paleta de la página. */
+::selection {
+	background: color-mix(in oklab, var(--color-accent) 35%, transparent);
+	color: var(--color-ink);
+}
+html {
+	scrollbar-color: var(--color-line-hi) var(--color-bg);
+	accent-color: var(--color-accent);
+}
+
+/* Coreografía de entrada (hero). Cada elemento define --d (inicio), --dur, --y (distancia) y --s (escala). */
+.entra {
+	animation: entra var(--dur, 600ms) var(--ease-out) var(--d, 0ms) both;
+}
+@keyframes entra {
+	from {
+		opacity: 0;
+		transform: translateY(var(--y, 12px)) scale(var(--s, 1));
+	}
+}
+/* El remate del título no se desliza: se enfoca. Funciona en texto en línea, así que puede partir renglón. */
+.enfoca {
+	animation: enfoca var(--dur, 800ms) var(--ease-out) var(--d, 0ms) both;
+}
+@keyframes enfoca {
+	from {
+		opacity: 0;
+		filter: blur(8px);
+	}
+}
+/* Decoración: solo fundido, sin desplazamiento. */
+.aparece {
+	animation: fade var(--dur, 600ms) ease-out var(--d, 0ms) both;
+}
+
+/* Cursor de terminal en espera. */
+.parpadea {
+	animation: blink 1.1s steps(1) infinite;
+}
+
+/* Grupos escalonados (Base.astro los anima con Motion al entrar en pantalla, una sola vez). */
+.js [data-item] {
+	opacity: 0;
+}
+/* Respaldo: si Motion no corrió a tiempo, se muestra todo sin animar. */
+.sin-animar [data-item] {
+	opacity: 1;
+}
+
+/* Animaciones ligadas al scroll (CSS puro). Sin soporte del navegador, todo queda fijo y visible. */
+@supports (animation-timeline: view()) {
+	/* OJO: no usar el atajo `animation` aquí. El minificador funde animation-timeline dentro del atajo
+	   y Chrome descarta la declaración completa (las entradas nunca animaban). Por eso las propiedades
+	   van sueltas y el timeline en una regla con otro selector (:where) que el minificador no fusiona. */
+
+	/* Aparece al entrar en pantalla. */
+	.reveal {
+		animation-name: rise;
+		animation-timing-function: linear;
+		animation-fill-mode: both;
+	}
+	:where(.reveal) {
+		animation-duration: auto;
+		animation-timeline: view();
+		animation-range: entry 0% entry 45%;
+	}
+
+	/* Subrayado que se dibuja bajo cada título a medida que la sección entra. */
+	.linea-scroll {
+		transform-origin: left center;
+		animation-name: draw-x;
+		animation-timing-function: linear;
+		animation-fill-mode: both;
+	}
+	:where(.linea-scroll) {
+		animation-duration: auto;
+		animation-timeline: view();
+		animation-range: entry 15% cover 22%;
+	}
+
+}
+/* Respaldo para navegadores sin animation-timeline (Firefox, Safari antiguo):
+   Base.astro marca <html class="reveal-js"> y un IntersectionObserver agrega .visible. */
+.reveal-js .reveal {
+	opacity: 0;
+	transform: translateY(28px);
+	transition:
+		opacity 0.8s var(--ease-out),
+		transform 0.8s var(--ease-out);
+}
+.reveal-js .reveal.visible {
+	opacity: 1;
+	transform: none;
+}
+.reveal-js .linea-scroll {
+	transform: scaleX(0);
+	transform-origin: left center;
+	transition: transform 0.9s var(--ease-out) 0.25s;
+}
+.reveal-js .visible .linea-scroll {
+	transform: scaleX(1);
+}
+
+/* Movimiento reducido: no se apaga todo, se cambia el desplazamiento por fundidos.
+   Se quitan los bucles (parpadeo) y el parallax. */
+/* Solo "from": termina en la opacidad propia del elemento. */
+@keyframes fade {
+	from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) and (max-width: 0px) {
+	html { scroll-behavior: auto; }
+	@supports (animation-timeline: view()) {
+		.reveal { animation-name: fade; }
+		.linea-scroll { animation: none; }
+	}
+	.reveal-js .reveal,
+	.reveal-js .linea-scroll { transform: none; }
+	[data-linea][data-oculta] { translate: none; }
+	/* La coreografía se colapsa: sin retrasos ni desplazamiento, todo aparece junto. */
+	.entra,
+	.enfoca,
+	.aparece { animation: fade 400ms ease-out both; }
+	.parpadea { animation: none !important; }
+}
