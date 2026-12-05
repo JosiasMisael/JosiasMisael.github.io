@@ -1,0 +1,205 @@
+---
+import { Icon } from 'astro-icon/components';
+import Globo3D from './Globo3D.astro';
+
+// Destinos de integración genéricos: lo que Josías puede conectar, no socios ni clientes.
+// `i` = icono de simple-icons (monocromo, hereda currentColor). `g` = glifo propio. Sin ninguno = solo texto.
+type Item = { n: string; i?: string; g?: 'xroad' | 'firma' | 'fel' | 'rest' | 'webhook' };
+const grupos: { grupo: string; items: Item[] }[] = [
+	{
+		grupo: 'Ventas y atención',
+		items: [
+			{ n: 'WhatsApp Business', i: 'simple-icons:whatsapp' },
+			{ n: 'Gmail / Google Workspace', i: 'simple-icons:gmail' },
+			{ n: 'Microsoft 365', i: 'simple-icons:microsoft' }
+		]
+	},
+	{
+		grupo: 'Cobros y facturación',
+		items: [
+			{ n: 'Facturación electrónica (FEL)', g: 'fel' },
+			{ n: 'Stripe', i: 'simple-icons:stripe' },
+			{ n: 'PayPal', i: 'simple-icons:paypal' },
+			{ n: 'Pasarelas locales' }
+		]
+	},
+	{
+		grupo: 'Su operación',
+		items: [
+			{ n: 'Excel y hojas de cálculo', i: 'simple-icons:googlesheets' },
+			{ n: 'Sistema contable o ERP' },
+			{ n: 'Firma electrónica', g: 'firma' },
+			{ n: 'Servicios de gobierno (X-Road)', g: 'xroad' }
+		]
+	},
+	{
+		grupo: 'Nube',
+		items: [
+			{ n: 'AWS', i: 'simple-icons:amazonwebservices' },
+			{ n: 'Google Cloud', i: 'simple-icons:googlecloud' }
+		]
+	}
+];
+
+---
+
+<section id="integraciones" data-fondo="tenue" class="integra relative isolate overflow-clip border-t border-line">
+	<div class="integra-rejilla mx-auto grid max-w-[1180px] gap-x-16 gap-y-12 px-6 py-[clamp(64px,9vw,120px)]">
+		<div class="integra-cabeza reveal flex max-w-[38rem] flex-col gap-4">
+			<h2 class="text-balance font-display text-[clamp(2rem,3.8vw,2.9rem)] font-medium leading-[1.08] tracking-[-0.02em]">
+				Se conecta con <span class="resalta">lo que usted ya usa</span>
+			</h2>
+			<span aria-hidden="true" class="linea-scroll h-px w-12 bg-line-hi"></span>
+			<p class="text-pretty text-[1.08rem] text-muted">
+				No tiene que dejar lo que ya le funciona. Lo nuevo se suma a las herramientas que su equipo y sus clientes ya conocen.
+			</p>
+		</div>
+
+		<div class="integra-globo">
+			<div class="integra-globo-caja">
+				<Globo3D />
+			</div>
+		</div>
+
+		<div class="integra-lista flex flex-col gap-10">
+			<div class="flex flex-col gap-7">
+				{
+					grupos.map((g) => (
+						<div class="flex flex-col gap-3">
+							<h3 class="text-[0.86rem] font-medium text-dim">{g.grupo}</h3>
+							<ul data-escalonar data-paso="0.05" data-y="10" data-s="0.97" class="flex flex-wrap gap-2.5">
+								{g.items.map((t) => (
+									<li data-item>
+										<span class="integra-ficha flex items-center gap-2.5 rounded-lg border border-line bg-surface px-3.5 py-2">
+											{t.i && <Icon name={t.i} class="integra-ico size-[18px] shrink-0" aria-hidden="true" />}
+											{t.g && (
+												<svg
+													aria-hidden="true"
+													class="integra-ico size-[18px] shrink-0"
+													viewBox="0 0 24 24"
+													fill="none"
+													stroke="currentColor"
+													stroke-width="1.75"
+													stroke-linecap="round"
+													stroke-linejoin="round"
+												>
+													{t.g === 'xroad' && (
+														<>
+															<circle cx="5" cy="12" r="2.25" />
+															<circle cx="19" cy="5.5" r="2.25" />
+															<circle cx="19" cy="18.5" r="2.25" />
+															<path d="M7.2 11 16.8 6.5M7.2 13l9.6 4.5" />
+														</>
+													)}
+													{t.g === 'firma' && <path d="M3 17c2.5 0 3.5-9 6-9s1 8 3.5 8 2.5-5 4.5-5 1.5 4 4 4M3 21h18" />}
+													{t.g === 'fel' && (
+														<>
+															<path d="M6 2.75h8l4 4V21.25H6z" />
+															<path d="M14 2.75v4h4M9 12h6M9 15.5h6M9 19h3.5" />
+														</>
+													)}
+													{t.g === 'rest' && <path d="M8 4C5.5 4 6 7.5 6 9s-1 3-2.5 3C5 12 6 13 6 15s-.5 5 2 5M16 4c2.5 0 2 3.5 2 5s1 3 2.5 3c-1.5 0-2.5 1-2.5 3s.5 5-2 5" />}
+													{t.g === 'webhook' && (
+														<>
+															<path d="M12 3a4 4 0 0 0-2.5 7.1L6 16.5" />
+															<path d="M8.5 19a4 4 0 1 1-2-3.5h7" />
+															<path d="M17.5 21a4 4 0 1 0-1.6-7.7L12 7" />
+														</>
+													)}
+												</svg>
+											)}
+											<span class="text-[0.9rem] font-medium text-ink">{t.n}</span>
+										</span>
+									</li>
+								))}
+							</ul>
+						</div>
+					))
+				}
+			</div>
+
+			<p class="max-w-[36rem] border-t border-line pt-6 text-pretty text-[1rem] text-muted">
+				¿Usa otro sistema? Si tiene una API —o aunque no la tenga— buscamos la forma de conectarlo.{' '}
+				<a href="#contacto" class="integra-enlace whitespace-nowrap font-medium text-accent">Cuénteme cuál es</a>
+			</p>
+		</div>
+	</div>
+</section>
+
+<style>
+	/* ---------- Composición: una columna en móvil (globo entre la intro y la lista), dos en escritorio ---------- */
+	.integra-rejilla {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas: 'cabeza' 'globo' 'lista';
+	}
+	.integra-cabeza {
+		grid-area: cabeza;
+	}
+	.integra-globo {
+		grid-area: globo;
+	}
+	.integra-lista {
+		grid-area: lista;
+	}
+	.integra-globo-caja {
+		width: min(100%, 360px);
+		margin-inline: auto;
+	}
+	@media (min-width: 1024px) {
+		.integra-rejilla {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			grid-template-rows: auto 1fr;
+			grid-template-areas: 'cabeza globo' 'lista globo';
+		}
+		.integra-globo {
+			align-self: start;
+			position: sticky;
+			top: max(96px, calc(50vh - 290px));
+		}
+		.integra-globo-caja {
+			width: min(100%, 560px);
+		}
+	}
+
+	/* ---------- Fichas ---------- */
+	.integra-ico {
+		color: var(--color-dim);
+		transition: color 200ms ease;
+	}
+	.integra-ficha {
+		transition:
+			transform 200ms var(--ease-out),
+			border-color 200ms ease;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.integra-ficha:hover {
+			transform: translateY(-2px);
+			border-color: var(--color-line-hi);
+		}
+		.integra-ficha:hover .integra-ico {
+			color: var(--color-ink);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) and (max-width: 0px) {
+		.integra-ficha:hover {
+			transform: none;
+		}
+	}
+
+	/* ---------- Enlace de cierre ---------- */
+	.integra-enlace {
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 4px;
+		text-decoration-color: color-mix(in oklab, var(--color-accent) 45%, transparent);
+		transition: text-decoration-color 200ms ease;
+	}
+	.integra-enlace:hover {
+		text-decoration-color: var(--color-accent);
+	}
+	.integra-enlace:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 3px;
+		border-radius: 2px;
+	}
+</style>

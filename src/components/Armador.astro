@@ -1,0 +1,595 @@
+---
+import Seccion from './Seccion.astro';
+import Boton from './Boton.astro';
+
+// "Arme su solución": el visitante marca piezas y ve cómo se conectan con su negocio.
+// Sin JS se ve el estado inicial (tres piezas marcadas, diagrama como lista y enlace de WhatsApp ya armado).
+// `n` = nombre en el botón · `c` = nombre corto en el diagrama · `r` = cómo se lee en la frase resumen
+// `d` = qué le resuelve al dueño del negocio.
+const piezas = [
+	{ id: 'sistema', n: 'Sistema a la medida', c: 'Sistema a la medida', r: 'sistema a la medida', d: 'Su operación en un solo lugar, hecho a la forma en que usted ya trabaja.' },
+	{ id: 'web', n: 'Sitio web', c: 'Sitio web', r: 'sitio web', d: 'Que lo encuentren en Google y le escriban desde el primer día.' },
+	{ id: 'tienda', n: 'Tienda en línea', c: 'Tienda en línea', r: 'tienda en línea', d: 'Venda a cualquier hora con su catálogo, precios y existencias al día.' },
+	{ id: 'app', n: 'App móvil', c: 'App móvil', r: 'app móvil', d: 'Sus clientes o su equipo con el negocio en el bolsillo.' },
+	{ id: 'whatsapp', n: 'WhatsApp Business', c: 'WhatsApp', r: 'WhatsApp Business', d: 'Avisos de pedidos, citas y cobros donde sus clientes ya conversan.' },
+	{ id: 'fel', n: 'Facturación FEL', c: 'Facturación FEL', r: 'facturación FEL', d: 'Facturas electrónicas que salen solas, sin volver a digitar nada.' },
+	{ id: 'pagos', n: 'Pagos en línea', c: 'Pagos en línea', r: 'pagos en línea', d: 'Cobre con tarjeta y reciba el dinero sin perseguir a nadie.' },
+	{ id: 'inventario', n: 'Inventario', c: 'Inventario', r: 'inventario', d: 'Sepa qué tiene, qué se vende y cuándo reponer.' },
+	{ id: 'reportes', n: 'Reportes y paneles', c: 'Reportes', r: 'reportes y paneles', d: 'Las cifras de su negocio claras, para decidir con datos y no a ciegas.' },
+	{ id: 'aprobaciones', n: 'Automatización de aprobaciones', c: 'Aprobaciones', r: 'automatización de aprobaciones', d: 'Solicitudes y permisos que avanzan solos, sin papeles ni correos perdidos.' },
+	{ id: 'nube', n: 'Nube segura y respaldos', c: 'Nube y respaldos', r: 'nube segura y respaldos', d: 'Su información protegida y respaldada de forma automática.' }
+];
+const iniciales = ['tienda', 'pagos', 'whatsapp'];
+const marcadas = piezas.filter((p) => iniciales.includes(p.id));
+
+// Mismo texto que arma el script: así el enlace sirve aunque JS no cargue.
+const WA = 'https://wa.me/50245729085?text=';
+const mensajeVacio = 'Hola Josías, vi su página y quiero que me ayude a definir qué necesita mi negocio.';
+const mensaje = (lista: string[]) =>
+	lista.length
+		? `Hola Josías, armé esta solución en su página y quiero conversarla:\n${lista.map((n) => `- ${n}`).join('\n')}\n¿Cuándo podemos hablar?`
+		: mensajeVacio;
+const resumen = (lista: string[]) => (lista.length ? `${lista.join(' + ')}.` : '');
+const hrefInicial = WA + encodeURIComponent(mensaje(marcadas.map((p) => p.n)));
+const ayuda = 'Toque o pase el cursor por una opción para ver qué le resuelve a su negocio.';
+---
+
+<Seccion
+	id="arme"
+	intensidad="minimo"
+	titulo="Arme su solución"
+	resalta="su solución"
+	texto="Marque lo que su negocio necesita y vea cómo se conecta todo. Al final, me lo envía con un clic."
+>
+	<div
+		data-armador
+		data-wa={WA}
+		data-vacio={mensajeVacio}
+		class="armador grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12"
+	>
+		<!-- Izquierda: opciones -->
+		<div class="flex flex-col gap-5">
+			<p class="font-mono text-[13px] text-dim" id="armador-guia">Toque para marcar o desmarcar</p>
+			<ul class="flex flex-wrap gap-2.5" aria-labelledby="armador-guia">
+				{
+					piezas.map((p) => (
+						<li>
+							<button
+								type="button"
+								class="ficha"
+								data-pieza={p.id}
+								data-nombre={p.n}
+								data-frase={p.r}
+								data-desc={p.d}
+								aria-pressed={iniciales.includes(p.id) ? 'true' : 'false'}
+								aria-describedby={`armador-d-${p.id}`}
+							>
+								<span class="ficha-marca" aria-hidden="true">
+									<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+										<path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+									</svg>
+								</span>
+								<span>{p.n}</span>
+								<span class="sr-only" id={`armador-d-${p.id}`}>{p.d}</span>
+							</button>
+						</li>
+					))
+				}
+			</ul>
+			<p class="armador-desc min-h-[3.2em] border-l border-line-hi pl-4 text-pretty text-[0.98rem] text-muted" aria-hidden="true" data-desc-panel data-ayuda={ayuda}>
+				{ayuda}
+			</p>
+		</div>
+
+		<!-- Derecha: plano en vivo + resumen + envío -->
+		<div class="flex min-w-0 flex-col gap-6">
+			<div class="plano" data-plano data-modo="lista" aria-hidden="true">
+				<span class="plano-etiqueta font-mono">plano · <span data-cuenta>{marcadas.length}</span> <span data-cuenta-txt>{marcadas.length === 1 ? 'pieza' : 'piezas'}</span></span>
+
+				<div class="plano-centro" data-centro>
+					<span class="plano-centro-punto"></span>
+					<span class="flex flex-col">
+						<span class="font-mono text-[11px] leading-none text-dim">centro</span>
+						<span class="text-[1rem] font-semibold leading-tight text-ink">Su negocio</span>
+					</span>
+				</div>
+
+				<div class="plano-trazos">
+					{
+						piezas.map((p) => (
+							<span class="plano-linea" data-linea={p.id}>
+								<span class="plano-linea-trazo" />
+							</span>
+						))
+					}
+				</div>
+
+				<ul class="plano-nodos">
+					{
+						piezas.map((p) => (
+							<li class="plano-nodo" data-nodo={p.id} data-activo={iniciales.includes(p.id) ? 'true' : 'false'}>
+								<span class="plano-nodo-punto" />
+								{p.c}
+							</li>
+						))
+					}
+				</ul>
+
+				<p class="plano-vacio text-[0.95rem] text-dim" data-plano-vacio hidden>Marque una opción para empezar a armar.</p>
+			</div>
+
+			<div class="flex flex-col gap-5 border-t border-line pt-6">
+				<p class="text-pretty text-[1.05rem] leading-[1.55] text-muted" aria-live="polite" aria-atomic="true" data-resumen-caja>
+					<span data-resumen-lleno hidden={marcadas.length === 0}>
+						<span class="font-medium text-ink">Su solución:</span> <span data-resumen-texto>{resumen(marcadas.map((p) => p.r))}</span>
+					</span>
+					<span data-resumen-vacio hidden={marcadas.length > 0}>
+						Aún no ha marcado nada. No hay problema: escríbame igual y lo definimos juntos.
+					</span>
+				</p>
+				<div data-enviar class="flex flex-wrap items-center gap-x-5 gap-y-3">
+					<Boton href={hrefInicial} variante="primario">Enviarme esta solución por WhatsApp</Boton>
+					<span class="text-[0.9rem] text-dim">Sin compromiso. Le respondo personalmente.</span>
+				</div>
+			</div>
+		</div>
+	</div>
+</Seccion>
+
+<style>
+	/* ---------- Fichas (botones con aria-pressed) ---------- */
+	.ficha {
+		display: inline-flex;
+		min-height: 44px;
+		align-items: center;
+		gap: 0.55rem;
+		border: 1px solid var(--color-line-hi);
+		border-radius: 9999px;
+		padding: 0.5rem 1rem 0.5rem 0.75rem;
+		font-size: 0.95rem;
+		font-weight: 500;
+		line-height: 1.2;
+		text-align: left;
+		color: var(--color-muted);
+		background: transparent;
+		cursor: pointer;
+		transition-property: border-color, color, background-color, scale;
+		transition-duration: 180ms;
+		transition-timing-function: var(--ease-out);
+		-webkit-tap-highlight-color: transparent;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.ficha:hover {
+			border-color: var(--color-muted);
+			color: var(--color-ink);
+		}
+	}
+	.ficha:active {
+		scale: 0.97;
+		transition-duration: 90ms;
+	}
+	.ficha[aria-pressed='true'] {
+		border-color: var(--color-accent);
+		color: var(--color-ink);
+		background: var(--color-surface);
+	}
+	.ficha-marca {
+		display: grid;
+		place-items: center;
+		width: 18px;
+		height: 18px;
+		flex-shrink: 0;
+		border: 1px solid var(--color-line-hi);
+		border-radius: 9999px;
+		color: var(--color-accent);
+		transition: border-color 180ms var(--ease-out);
+	}
+	.ficha-marca svg {
+		width: 12px;
+		height: 12px;
+		opacity: 0;
+		transform: scale(0.6);
+		transition:
+			opacity 160ms var(--ease-out),
+			transform 220ms var(--ease-out);
+	}
+	.ficha[aria-pressed='true'] .ficha-marca {
+		border-color: var(--color-accent);
+	}
+	.ficha[aria-pressed='true'] .ficha-marca svg {
+		opacity: 1;
+		transform: none;
+	}
+	.armador-desc {
+		transition: opacity 160ms var(--ease-out);
+	}
+
+	/* ---------- Plano ---------- */
+	.plano {
+		position: relative;
+		border: 1px solid var(--color-line);
+		border-radius: 12px;
+		background: var(--color-bg);
+		padding: 2.75rem 1.25rem 1.5rem;
+		overflow: hidden;
+	}
+	.plano-etiqueta {
+		position: absolute;
+		top: 0.9rem;
+		left: 1.1rem;
+		font-size: 12px;
+		color: var(--color-dim);
+		font-variant-numeric: tabular-nums;
+	}
+	.plano-centro {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.7rem;
+		border: 1px solid var(--color-line-hi);
+		border-radius: 10px;
+		background: var(--color-surface-hi);
+		padding: 0.7rem 1rem;
+		position: relative;
+		z-index: 2;
+	}
+	.plano-centro-punto,
+	.plano-nodo-punto {
+		width: 7px;
+		height: 7px;
+		border-radius: 9999px;
+		background: var(--color-accent);
+		flex-shrink: 0;
+	}
+	.plano-nodo {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.55rem;
+		white-space: nowrap;
+		border: 1px solid var(--color-line-hi);
+		border-radius: 8px;
+		background: var(--color-surface);
+		padding: 0.45rem 0.8rem;
+		font-size: 0.9rem;
+		font-weight: 500;
+		line-height: 1.3;
+		color: var(--color-ink);
+	}
+	.plano-linea-trazo {
+		display: block;
+		height: 1px;
+		width: 100%;
+		background: var(--color-line-hi);
+		transform-origin: 0 50%;
+	}
+
+	/* Sin JS: el plano es una lista vertical con un tronco a la izquierda. */
+	.plano-trazos {
+		display: none;
+	}
+	.plano-nodos {
+		margin-top: 1.25rem;
+		margin-left: 1.1rem;
+		padding: 0.25rem 0 0.25rem 22px;
+		border-left: 1px solid var(--color-line-hi);
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.75rem;
+	}
+	.plano-nodo {
+		position: relative;
+	}
+	.plano-nodo::before {
+		content: '';
+		position: absolute;
+		right: 100%;
+		top: 50%;
+		width: 22px;
+		height: 1px;
+		background: var(--color-line-hi);
+	}
+	.plano-nodo[data-activo='false'] {
+		display: none;
+	}
+
+	/* Con JS: todo se posiciona por transform desde el script. */
+	:global(html.js) .plano[data-listo] {
+		height: 440px;
+		padding: 0;
+	}
+	:global(html.js) .plano[data-listo] .plano-centro,
+	:global(html.js) .plano[data-listo] .plano-nodo,
+	:global(html.js) .plano[data-listo] .plano-linea {
+		position: absolute;
+		top: 0;
+		left: 0;
+	}
+	:global(html.js) .plano[data-listo] .plano-trazos {
+		display: block;
+	}
+	:global(html.js) .plano[data-listo] .plano-nodos {
+		margin: 0;
+		padding: 0;
+		border: 0;
+		display: block;
+	}
+	:global(html.js) .plano[data-listo] .plano-nodo {
+		display: inline-flex;
+		opacity: 0;
+		z-index: 2;
+	}
+	:global(html.js) .plano[data-listo] .plano-nodo[data-activo='false'] {
+		pointer-events: none;
+	}
+	:global(html.js) .plano[data-listo] .plano-linea {
+		width: 100px;
+		height: 1px;
+		transform-origin: 0 50%;
+		z-index: 1;
+	}
+	:global(html.js) .plano[data-listo] .plano-linea-trazo {
+		transform: scaleX(0);
+	}
+	/* El tronco del nodo solo existe en la lista vertical. */
+	:global(html.js) .plano[data-listo][data-modo='columnas'] .plano-nodo::before {
+		display: none;
+	}
+	.plano-vacio {
+		position: absolute;
+		left: 1.25rem;
+		right: 1.25rem;
+		bottom: 1.25rem;
+	}
+	.plano[data-modo='columnas'] .plano-vacio {
+		text-align: center;
+	}
+</style>
+
+<script>
+	import { animate, inView } from 'motion';
+	import { movimientoReducido } from '../data/movimiento';
+
+	const easeOut = [0.23, 1, 0.32, 1] as const;
+
+	document.querySelectorAll<HTMLElement>('[data-armador]').forEach((raiz) => {
+		const plano = raiz.querySelector<HTMLElement>('[data-plano]')!;
+		const centro = plano.querySelector<HTMLElement>('[data-centro]')!;
+		const vacio = plano.querySelector<HTMLElement>('[data-plano-vacio]')!;
+		const cuenta = plano.querySelector<HTMLElement>('[data-cuenta]')!;
+		const cuentaTxt = plano.querySelector<HTMLElement>('[data-cuenta-txt]')!;
+		const fichas = [...raiz.querySelectorAll<HTMLButtonElement>('[data-pieza]')];
+		const desc = raiz.querySelector<HTMLElement>("[data-desc-panel]")!;
+		const resumen = raiz.querySelector<HTMLElement>('[data-resumen-texto]')!;
+		const resLleno = raiz.querySelector<HTMLElement>('[data-resumen-lleno]')!;
+		const resVacio = raiz.querySelector<HTMLElement>('[data-resumen-vacio]')!;
+		const enlace = raiz.querySelector<HTMLAnchorElement>('[data-enviar] a')!;
+		const WA = raiz.dataset.wa!;
+		const mensajeVacio = raiz.dataset.vacio!;
+		const reducido = movimientoReducido();
+
+		enlace.target = '_blank';
+		enlace.rel = 'noopener';
+
+		type Pieza = {
+			id: string;
+			ficha: HTMLButtonElement;
+			nodo: HTMLElement;
+			linea: HTMLElement;
+			trazo: HTMLElement;
+			/** Está en el plano (visible o saliendo). */
+			enEscena: boolean;
+			/** Ángulo actual de la línea: se conserva para girar por el camino corto. */
+			giro: number;
+		};
+		const piezas: Pieza[] = fichas.map((ficha) => {
+			const id = ficha.dataset.pieza!;
+			const linea = plano.querySelector<HTMLElement>(`[data-linea="${id}"]`)!;
+			return {
+				id,
+				ficha,
+				nodo: plano.querySelector<HTMLElement>(`[data-nodo="${id}"]`)!,
+				linea,
+				trazo: linea.firstElementChild as HTMLElement,
+				enEscena: false,
+				giro: 0
+			};
+		});
+		const activas = () => piezas.filter((p) => p.ficha.getAttribute('aria-pressed') === 'true');
+
+		// ---------- Texto: resumen, conteo y enlace de WhatsApp ----------
+		const actualizarTexto = () => {
+			const lista = activas();
+			const n = lista.length;
+			cuenta.textContent = String(n);
+			cuentaTxt.textContent = n === 1 ? 'pieza' : 'piezas';
+			resLleno.hidden = n === 0;
+			resVacio.hidden = n > 0;
+			vacio.hidden = n > 0;
+			resumen.textContent = n ? lista.map((p) => p.ficha.dataset.frase).join(' + ') + '.' : '';
+			const msg = n
+				? `Hola Josías, armé esta solución en su página y quiero conversarla:\n${lista
+						.map((p) => `- ${p.ficha.dataset.nombre}`)
+						.join('\n')}\n¿Cuándo podemos hablar?`
+				: mensajeVacio;
+			enlace.href = WA + encodeURIComponent(msg);
+		};
+
+		// ---------- Descripción al pasar o enfocar ----------
+		const ayuda = desc.dataset.ayuda || '';
+		const mostrar = (t: string) => {
+			if (desc.textContent === t) return;
+			desc.textContent = t;
+			if (!reducido) animate(desc, { opacity: [0.35, 1] }, { duration: 0.22, ease: easeOut });
+		};
+		fichas.forEach((f) => {
+			f.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && mostrar(f.dataset.desc!));
+			f.addEventListener('focus', () => mostrar(f.dataset.desc!));
+			f.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && f !== document.activeElement && mostrar(ayuda));
+			f.addEventListener('blur', () => mostrar(ayuda));
+		});
+
+		// ---------- Plano: posiciones ----------
+		type Destino = { x: number; y: number; ax: number; ay: number; bx: number; by: number };
+		let modo: 'columnas' | 'lista' = 'lista';
+		const PAD = 20;
+		const SEP_COL = 32; // largo mínimo de una línea entre el centro y una columna
+
+		const calcular = (lista: Pieza[]) => {
+			const W = plano.clientWidth;
+			const cw = centro.offsetWidth;
+			const ch = centro.offsetHeight;
+			const anchos = new Map(lista.map((p) => [p.id, p.nodo.offsetWidth]));
+			const izq = lista.filter((_, i) => i % 2 === 0);
+			const der = lista.filter((_, i) => i % 2 === 1);
+			const maxL = Math.max(0, ...izq.map((p) => anchos.get(p.id)!));
+			const maxR = Math.max(0, ...der.map((p) => anchos.get(p.id)!));
+			const maxTodos = Math.max(...piezas.map((p) => p.nodo.offsetWidth));
+			// Columnas solo si caben hasta las piezas más anchas; si no, lista vertical.
+			const caben = W >= 2 * maxTodos + cw + 2 * PAD + 2 * SEP_COL;
+			modo = caben ? 'columnas' : 'lista';
+			plano.dataset.modo = modo;
+
+			const pos = new Map<string, Destino>();
+			let alto: number;
+			let centroXY: [number, number];
+
+			if (modo === 'columnas') {
+				alto = 440;
+				const cx = W / 2;
+				const cy = alto / 2 + 8;
+				centroXY = [cx - cw / 2, cy - ch / 2];
+				const columna = (grupo: Pieza[], lado: -1 | 1, maxW: number) => {
+					const k = grupo.length;
+					const paso = Math.min(62, (alto - 96) / Math.max(1, k - 1 || 1));
+					// Borde interior alineado: las columnas se acercan al centro cuando hay pocas piezas anchas.
+					const borde = lado === -1 ? Math.max(PAD + maxW, cx - cw / 2 - 120) : Math.min(W - PAD - maxW, cx + cw / 2 + 120);
+					grupo.forEach((p, j) => {
+						const w = anchos.get(p.id)!;
+						const h = p.nodo.offsetHeight;
+						const ny = cy + (j - (k - 1) / 2) * paso;
+						const x = lado === -1 ? borde - w : borde;
+						pos.set(p.id, { x, y: ny - h / 2, ax: cx + (lado * cw) / 2, ay: cy, bx: borde, by: ny });
+					});
+				};
+				columna(izq, -1, maxL);
+				columna(der, 1, maxR);
+			} else {
+				const tronco = 22;
+				const ix = tronco + 22;
+				centroXY = [PAD - 4, 44];
+				const base = 44 + ch;
+				let y = base + 18;
+				lista.forEach((p) => {
+					const h = p.nodo.offsetHeight;
+					pos.set(p.id, { x: ix, y, ax: tronco, ay: base, bx: tronco, by: y + h / 2 });
+					y += h + 12;
+				});
+				alto = Math.max(y + 16, base + 96);
+			}
+			return { pos, alto, centroXY };
+		};
+
+		// Ángulo destino más cercano al actual (evita vueltas completas al reacomodar).
+		const cercano = (actual: number, destino: number) => {
+			let d = destino - actual;
+			d = ((((d + 180) % 360) + 360) % 360) - 180;
+			return actual + d;
+		};
+
+		let primera = true;
+		let reducirAlto = 0;
+		const dibujar = (instantaneo = false) => {
+			const lista = activas();
+			const { pos, alto, centroXY } = calcular(lista);
+			const dur = instantaneo || reducido ? 0 : 1;
+
+			// La altura crece al instante y se encoge cuando lo que sale ya se fue.
+			window.clearTimeout(reducirAlto);
+			const altoActual = plano.offsetHeight;
+			if (alto >= altoActual || dur === 0) plano.style.height = `${alto}px`;
+			else reducirAlto = window.setTimeout(() => (plano.style.height = `${alto}px`), 220);
+
+			animate(centro, { x: centroXY[0], y: centroXY[1] }, { duration: primera ? 0 : 0.45 * dur, ease: easeOut });
+
+			let n = 0;
+			piezas.forEach((p) => {
+				const d = pos.get(p.id);
+				p.nodo.dataset.activo = d ? 'true' : 'false';
+				if (d) {
+					const largo = Math.hypot(d.bx - d.ax, d.by - d.ay);
+					const angulo = (Math.atan2(d.by - d.ay, d.bx - d.ax) * 180) / Math.PI;
+					if (!p.enEscena) {
+						// Entra: colocado en su sitio, la línea se dibuja y el nodo aparece (desde 0.96, nunca desde 0).
+						p.giro = angulo;
+						animate(p.nodo, { x: d.x, y: d.y }, { duration: 0 });
+						animate(p.linea, { x: d.ax, y: d.ay, rotate: angulo }, { duration: 0 });
+						const retraso = (primera ? n * 0.07 : 0) * dur;
+						animate(p.trazo, { scaleX: [0, largo / 100] }, { duration: 0.42 * dur, ease: easeOut, delay: retraso });
+						animate(p.nodo, { opacity: [0, 1], scale: [0.96, 1] }, { duration: 0.32 * dur, ease: easeOut, delay: retraso + 0.12 * dur });
+						p.enEscena = true;
+						n++;
+					} else {
+						// Ya estaba (o venía saliendo): se reacomoda desde donde esté, sin saltos.
+						p.giro = cercano(p.giro, angulo);
+						animate(p.nodo, { x: d.x, y: d.y, opacity: 1, scale: 1 }, { duration: 0.45 * dur, ease: easeOut });
+						animate(p.linea, { x: d.ax, y: d.ay, rotate: p.giro }, { duration: 0.45 * dur, ease: easeOut });
+						animate(p.trazo, { scaleX: largo / 100 }, { duration: 0.45 * dur, ease: easeOut });
+					}
+				} else if (p.enEscena) {
+					// Sale rápido; los demás se reacomodan al mismo tiempo.
+					const sale = p;
+					animate(p.trazo, { scaleX: 0 }, { duration: 0.18 * dur, ease: easeOut });
+					animate(p.nodo, { opacity: 0, scale: 0.96 }, { duration: 0.15 * dur, ease: easeOut }).then(() => {
+						if (sale.nodo.dataset.activo === 'false') sale.enEscena = false;
+					});
+					if (dur === 0) sale.enEscena = false;
+				}
+			});
+			primera = false;
+		};
+
+		// ---------- Interacción ----------
+		fichas.forEach((f) => {
+			f.addEventListener('click', () => {
+				const marcar = f.getAttribute('aria-pressed') !== 'true';
+				f.setAttribute('aria-pressed', marcar ? 'true' : 'false');
+				// En pantallas táctiles no hay "pasar el cursor": al marcar se muestra qué resuelve.
+				mostrar(marcar ? f.dataset.desc! : ayuda);
+				actualizarTexto();
+				if (vivo) dibujar();
+			});
+		});
+
+		// El plano pasa a modo "posicionado" y se arma al entrar en pantalla.
+		let vivo = false;
+		plano.dataset.listo = '';
+		const preparar = () => {
+			calcular(activas());
+			// Sin piezas en escena todavía: se fija la altura para que no salte al dibujarlas.
+			const { alto, centroXY } = calcular(activas());
+			plano.style.height = `${alto}px`;
+			animate(centro, { x: centroXY[0], y: centroXY[1] }, { duration: 0 });
+		};
+		preparar();
+		inView(
+			plano,
+			() => {
+				vivo = true;
+				dibujar();
+			},
+			{ amount: 0.3 }
+		);
+
+		// Al cambiar el ancho se recoloca todo sin animar.
+		let anchoPrevio = plano.clientWidth;
+		new ResizeObserver(() => {
+			const w = plano.clientWidth;
+			if (w === anchoPrevio) return;
+			anchoPrevio = w;
+			if (vivo) dibujar(true);
+			else preparar();
+		}).observe(plano);
+
+		actualizarTexto();
+	});
+</script>

@@ -1,0 +1,653 @@
+---
+// Globo de integraciones: esfera de alambre (Three.js) con "Su sistema" al centro de una red de arcos
+// hacia lo que ya usa el negocio. Decorativo (aria-hidden): la lista de Integraciones es el contenido real.
+// Sin JS o sin WebGL queda el SVG estático, proyectado con la misma geometría y el mismo ángulo inicial.
+
+type Nodo = { n: string; lat: number; lon: number; hub?: boolean };
+const nodos: Nodo[] = [
+	{ n: 'Su sistema', lat: 30, lon: 0, hub: true },
+	{ n: 'WhatsApp', lat: 44, lon: -62 },
+	{ n: 'Pagos', lat: -6, lon: -40 },
+	{ n: 'ERP', lat: 58, lon: 52 },
+	{ n: 'Facturación FEL', lat: 4, lon: 62 },
+	{ n: 'Tienda en línea', lat: -34, lon: 14 },
+	{ n: 'Correo', lat: 26, lon: 124 },
+	{ n: 'Google Cloud / AWS', lat: -20, lon: 158 },
+	{ n: 'Excel', lat: 52, lon: -142 },
+	{ n: 'Contabilidad', lat: -42, lon: -96 },
+	{ n: 'Gobierno', lat: 8, lon: -168 }
+];
+
+// Ángulo inicial compartido con el script (giro sobre el eje y la inclinación hacia el observador).
+const GIRO0 = -0.55;
+const INCL = 0.36;
+
+// ---------- Respaldo SVG: proyección ortográfica del estado inicial ----------
+const rad = Math.PI / 180;
+const C = 200;
+const R = 120;
+// Gira un punto (x,y,z) de la esfera con el mismo orden que Three ('XYZ': primero el eje, luego la inclinación).
+function gira(x: number, y: number, z: number) {
+	[x, z] = [x * Math.cos(GIRO0) + z * Math.sin(GIRO0), -x * Math.sin(GIRO0) + z * Math.cos(GIRO0)];
+	const y2 = y * Math.cos(INCL) - z * Math.sin(INCL);
+	const z2 = y * Math.sin(INCL) + z * Math.cos(INCL);
+	// Visible si está del lado de la cámara o fuera del disco de la esfera.
+	return { x: C + x * R, y: C - y2 * R, z: z2 > 0 || x * x + y2 * y2 > 1 ? Math.max(z2, 0.001) : z2 };
+}
+const unidad = (lat: number, lon: number) => [Math.cos(lat * rad) * Math.sin(lon * rad), Math.sin(lat * rad), Math.cos(lat * rad) * Math.cos(lon * rad)];
+const proyecta = (lat: number, lon: number) => gira(...(unidad(lat, lon) as [number, number, number]));
+// Trazos de la malla, solo la cara visible.
+function trazos(pts: { x: number; y: number; z: number }[]) {
+	const out: string[] = [];
+	let d = '';
+	for (const p of pts) {
+		if (p.z > 0) d += `${d ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+		else if (d) (out.push(d), (d = ''));
+	}
+	if (d) out.push(d);
+	return out;
+}
+const malla: string[] = [];
+for (let lat = -60; lat <= 60; lat += 20)
+	malla.push(...trazos(Array.from({ length: 73 }, (_, k) => proyecta(lat, -180 + k * 5))));
+for (let lon = -180; lon < 180; lon += 20)
+	malla.push(...trazos(Array.from({ length: 37 }, (_, k) => proyecta(-90 + k * 5, lon))));
+
+const hub = nodos[0];
+// Arco elevado entre el centro y cada nodo (interpolación esférica + altura).
+function arco(a: Nodo, b: Nodo) {
+	const p = unidad(a.lat, a.lon);
+	const q = unidad(b.lat, b.lon);
+	const ang = Math.acos(Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]));
+	const s = Math.sin(ang);
+	const pts = Array.from({ length: 41 }, (_, k) => {
+		const t = k / 40;
+		const w1 = Math.sin((1 - t) * ang) / s;
+		const w2 = Math.sin(t * ang) / s;
+		const h = 1 + Math.sin(Math.PI * t) * (0.035 + 0.13 * (ang / Math.PI));
+		return gira((p[0] * w1 + q[0] * w2) * h, (p[1] * w1 + q[1] * w2) * h, (p[2] * w1 + q[2] * w2) * h);
+	});
+	return trazos(pts);
+}
+const arcos = nodos.slice(1).flatMap((n) => arco(hub, n));
+const puntos = nodos.map((n) => ({ ...n, ...proyecta(n.lat, n.lon) }));
+---
+
+<div
+	class="globo"
+	aria-hidden="true"
+	data-globo
+	data-nodos={JSON.stringify(nodos)}
+	data-giro={GIRO0}
+	data-incl={INCL}
+>
+	<svg class="globo-svg" viewBox="0 0 400 400" fill="none">
+		<circle cx={C} cy={C} r={R} class="globo-svg-borde" />
+		{malla.map((d) => <path d={d} class="globo-svg-malla" />)}
+		{arcos.map((d) => <path d={d} class="globo-svg-arco" />)}
+		{
+			puntos
+				.filter((p) => p.z > 0.12)
+				.map((p) => {
+					const dx = p.x - C;
+					const dy = p.y - C;
+					const r = Math.hypot(dx, dy) || 1;
+					const ux = dx / r;
+					const uy = dy / r;
+					const anchor = ux > 0.35 ? 'start' : ux < -0.35 ? 'end' : 'middle';
+					return (
+						<g>
+							{p.hub ? (
+								<>
+									<circle cx={p.x} cy={p.y} r="5.5" class="globo-svg-hub" />
+									<circle cx={p.x} cy={p.y} r="2" class="globo-svg-nodo" />
+								</>
+							) : (
+								<circle cx={p.x} cy={p.y} r="2.6" class="globo-svg-nodo" />
+							)}
+							<text
+								x={p.x + ux * 8}
+								y={p.y + uy * 10 + 3.5}
+								text-anchor={anchor}
+								class={p.hub ? 'globo-svg-txt globo-svg-txt--hub' : 'globo-svg-txt'}
+							>
+								{p.n}
+							</text>
+						</g>
+					);
+				})
+		}
+	</svg>
+	<div class="globo-escena" data-escena></div>
+	<div class="globo-rotulos" data-rotulos>
+		{nodos.map((n) => <span class:list={['globo-rotulo', n.hub && 'globo-rotulo--hub']}>{n.n}</span>)}
+	</div>
+</div>
+
+<style>
+	.globo {
+		position: relative;
+		width: 100%;
+		aspect-ratio: 1;
+		/* En táctil el gesto vertical sigue desplazando la página. */
+		touch-action: pan-y;
+		user-select: none;
+		-webkit-user-select: none;
+	}
+	.globo-svg,
+	.globo-escena,
+	.globo-rotulos {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
+	.globo-svg {
+		transition: opacity 500ms var(--ease-out);
+	}
+	.globo-escena {
+		opacity: 0;
+		transition: opacity 600ms var(--ease-out);
+	}
+	.globo-escena :global(canvas) {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+	.globo.vivo .globo-svg {
+		opacity: 0;
+	}
+	.globo.vivo .globo-escena {
+		opacity: 1;
+	}
+	@media (pointer: fine) {
+		.globo.vivo {
+			cursor: grab;
+		}
+		.globo.vivo.arrastrando {
+			cursor: grabbing;
+		}
+	}
+
+	/* ---------- Respaldo SVG ---------- */
+	.globo-svg-borde {
+		stroke: var(--color-line-hi);
+		stroke-width: 1;
+	}
+	.globo-svg-malla {
+		stroke: var(--color-line-hi);
+		stroke-width: 0.75;
+		opacity: 0.7;
+	}
+	.globo-svg-arco {
+		stroke: var(--color-accent);
+		stroke-width: 1;
+		opacity: 0.55;
+	}
+	.globo-svg-nodo {
+		fill: var(--color-accent);
+	}
+	.globo-svg-hub {
+		stroke: var(--color-ink);
+		stroke-width: 1.5;
+		fill: var(--color-bg);
+	}
+	/* Unidades del viewBox (400): ~13px cuando el globo mide ~560px. */
+	.globo-svg-txt {
+		font-family: var(--font-sans);
+		font-size: 9.5px;
+		fill: var(--color-muted);
+	}
+	.globo-svg-txt--hub {
+		fill: var(--color-ink);
+		font-weight: 600;
+	}
+
+	/* ---------- Rótulos HTML proyectados desde 3D ---------- */
+	.globo-rotulos {
+		pointer-events: none;
+		overflow: visible;
+	}
+	.globo-rotulo {
+		position: absolute;
+		top: 0;
+		left: 0;
+		display: none;
+		padding: 1px 5px;
+		border-radius: 4px;
+		background: var(--color-bg);
+		font-family: var(--font-sans);
+		font-size: 12.5px;
+		line-height: 1.35;
+		white-space: nowrap;
+		color: var(--color-muted);
+		opacity: 0;
+		will-change: transform, opacity;
+	}
+	.globo.vivo .globo-rotulo {
+		display: block;
+	}
+	.globo-rotulo--hub {
+		color: var(--color-ink);
+		font-weight: 600;
+	}
+	@media (max-width: 480px) {
+		.globo-rotulo {
+			font-size: 12px;
+		}
+		.globo-svg-txt {
+			font-size: 12.5px;
+		}
+	}
+</style>
+
+<script>
+	import { movimientoReducido } from '../data/movimiento';
+
+	type Nodo = { n: string; lat: number; lon: number; hub?: boolean };
+
+	const raiz = document.querySelector<HTMLElement>('[data-globo]');
+
+	function webglDisponible() {
+		try {
+			const c = document.createElement('canvas');
+			return !!(c.getContext('webgl2') || c.getContext('webgl'));
+		} catch {
+			return false;
+		}
+	}
+
+	if (raiz && 'IntersectionObserver' in window && webglDisponible()) {
+		// Carga diferida: Three.js solo cuando la sección está a ~200px del viewport.
+		const io = new IntersectionObserver(
+			(entradas) => {
+				if (entradas.some((e) => e.isIntersecting)) {
+					io.disconnect();
+					iniciar(raiz).catch(() => raiz.classList.remove('vivo'));
+				}
+			},
+			{ rootMargin: '200px 0px' }
+		);
+		io.observe(raiz);
+	}
+
+	async function iniciar(raiz: HTMLElement) {
+		const THREE = await import('three');
+		const nodos: Nodo[] = JSON.parse(raiz.dataset.nodos || '[]');
+		const GIRO0 = Number(raiz.dataset.giro) || 0;
+		const INCL = Number(raiz.dataset.incl) || 0;
+		const escena = raiz.querySelector<HTMLElement>('[data-escena]')!;
+		const rotulos = Array.from(raiz.querySelectorAll<HTMLElement>('.globo-rotulo'));
+		const reducido = movimientoReducido();
+
+		const css = getComputedStyle(document.documentElement);
+		const color = (v: string, f: string) => new THREE.Color((css.getPropertyValue(v).trim() || f) as string);
+		const cLinea = color('--color-line', '#263242');
+		const cLineaHi = color('--color-line-hi', '#3a4656');
+		const cAcento = color('--color-accent', '#5cc2b0');
+		const cTinta = color('--color-ink', '#eef1f4');
+
+		const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
+		renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+		renderer.setClearColor(0x000000, 0);
+		escena.appendChild(renderer.domElement);
+
+		const scene = new THREE.Scene();
+		const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+		camera.position.set(0, 0, 6);
+
+		const globo = new THREE.Group();
+		scene.add(globo);
+		const desechables: { dispose(): void }[] = [];
+		const anota = <T extends { dispose(): void }>(x: T) => (desechables.push(x), x);
+
+		const rad = Math.PI / 180;
+		const enEsfera = (lat: number, lon: number, r = 1) =>
+			new THREE.Vector3(
+				Math.cos(lat * rad) * Math.sin(lon * rad) * r,
+				Math.sin(lat * rad) * r,
+				Math.cos(lat * rad) * Math.cos(lon * rad) * r
+			);
+
+		// Oclusor invisible: escribe profundidad para separar la cara visible de la trasera.
+		const oclusor = new THREE.Mesh(
+			anota(new THREE.SphereGeometry(0.995, 48, 32)),
+			anota(new THREE.MeshBasicMaterial({ colorWrite: false }))
+		);
+		oclusor.renderOrder = -1;
+		globo.add(oclusor);
+
+		// Cada trazo se dibuja dos veces: cara visible normal, cara trasera tenue (GreaterDepth).
+		function dosCaras(geo: InstanceType<typeof THREE.BufferGeometry>, c: InstanceType<typeof THREE.Color>, frente: number, atras: number, orden: number) {
+			const mF = anota(new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: frente, depthWrite: false }));
+			const mA = anota(
+				new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: atras, depthWrite: false, depthFunc: THREE.GreaterDepth })
+			);
+			const f = new THREE.LineSegments(geo, mF);
+			const a = new THREE.LineSegments(geo, mA);
+			f.renderOrder = orden + 1;
+			a.renderOrder = orden;
+			globo.add(a, f);
+			return [mF, mA] as const;
+		}
+
+		// Malla de latitudes y meridianos.
+		const seg: number[] = [];
+		const empuja = (a: InstanceType<typeof THREE.Vector3>, b: InstanceType<typeof THREE.Vector3>) => seg.push(a.x, a.y, a.z, b.x, b.y, b.z);
+		for (let lat = -60; lat <= 60; lat += 20)
+			for (let lon = -180; lon < 180; lon += 4) empuja(enEsfera(lat, lon), enEsfera(lat, lon + 4));
+		for (let lon = -180; lon < 180; lon += 20)
+			for (let lat = -90; lat < 90; lat += 4) empuja(enEsfera(lat, lon), enEsfera(lat + 4, lon));
+		const geoMalla = anota(new THREE.BufferGeometry());
+		geoMalla.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3));
+		dosCaras(geoMalla, cLineaHi, 0.95, 0.4, 1);
+
+		// Contorno: círculo que siempre mira a la cámara (no gira con el globo). Se escala a la silueta real en ajusta().
+		const contorno: number[] = [];
+		for (let k = 0; k < 128; k++) {
+			const a1 = (k / 128) * Math.PI * 2;
+			const a2 = ((k + 1) / 128) * Math.PI * 2;
+			contorno.push(Math.cos(a1), Math.sin(a1), 0, Math.cos(a2), Math.sin(a2), 0);
+		}
+		const geoContorno = anota(new THREE.BufferGeometry());
+		geoContorno.setAttribute('position', new THREE.Float32BufferAttribute(contorno, 3));
+		const contornoL = new THREE.LineSegments(geoContorno, anota(new THREE.LineBasicMaterial({ color: cLineaHi, depthTest: false })));
+		contornoL.renderOrder = 2;
+		scene.add(contornoL);
+
+		// Nodos: discos planos tangentes a la superficie.
+		const hubN = nodos.find((n) => n.hub) ?? nodos[0];
+		const posHub = enEsfera(hubN.lat, hubN.lon);
+		const geoDisco = anota(new THREE.CircleGeometry(0.026, 24));
+		const geoCentro = anota(new THREE.CircleGeometry(0.02, 24));
+		const geoAnillo = anota(new THREE.RingGeometry(0.046, 0.058, 40));
+		const matAcento = anota(new THREE.MeshBasicMaterial({ color: cAcento, transparent: true, opacity: 0 }));
+		const matTinta = anota(new THREE.MeshBasicMaterial({ color: cTinta, transparent: true, opacity: 0 }));
+		const locales = nodos.map((n) => enEsfera(n.lat, n.lon));
+		nodos.forEach((n, i) => {
+			const p = locales[i].clone().multiplyScalar(1.004);
+			const add = (g: InstanceType<typeof THREE.BufferGeometry>, m: InstanceType<typeof THREE.Material>) => {
+				const mesh = new THREE.Mesh(g, m);
+				mesh.position.copy(p);
+				mesh.lookAt(p.clone().multiplyScalar(2));
+				mesh.renderOrder = 5;
+				globo.add(mesh);
+			};
+			if (n.hub) {
+				add(geoAnillo, matTinta);
+				add(geoCentro, matAcento);
+			} else add(geoDisco, matAcento);
+		});
+
+		// Arcos del centro a cada integración (círculo máximo elevado).
+		const PASOS = 64;
+		type Arco = { pts: InstanceType<typeof THREE.Vector3>[]; geo: InstanceType<typeof THREE.BufferGeometry>; largo: number; destino: number };
+		const arcos: Arco[] = [];
+		nodos.forEach((n, i) => {
+			if (n.hub) return;
+			const a = posHub;
+			const b = locales[i];
+			const ang = a.angleTo(b);
+			const pts: InstanceType<typeof THREE.Vector3>[] = [];
+			for (let k = 0; k <= PASOS; k++) {
+				const t = k / PASOS;
+				const s = Math.sin(ang);
+				const v = a
+					.clone()
+					.multiplyScalar(Math.sin((1 - t) * ang) / s)
+					.add(b.clone().multiplyScalar(Math.sin(t * ang) / s));
+				v.multiplyScalar(1 + Math.sin(Math.PI * t) * (0.035 + 0.13 * (ang / Math.PI)));
+				pts.push(v);
+			}
+			const arr: number[] = [];
+			for (let k = 0; k < PASOS; k++) arr.push(pts[k].x, pts[k].y, pts[k].z, pts[k + 1].x, pts[k + 1].y, pts[k + 1].z);
+			const geo = anota(new THREE.BufferGeometry());
+			geo.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+			arcos.push({ pts, geo, largo: ang, destino: i });
+		});
+		arcos.forEach((ar) => dosCaras(ar.geo, cAcento, 0.55, 0.14, 3));
+
+		// Paquetes de datos que viajan por los arcos.
+		const geoPaquete = anota(new THREE.SphereGeometry(0.022, 12, 8));
+		const matPaquete = anota(new THREE.MeshBasicMaterial({ color: cAcento }));
+		type Paquete = { mesh: InstanceType<typeof THREE.Mesh>; arco: Arco | null; t: number; dur: number; ida: boolean };
+		const paquetes: Paquete[] = Array.from({ length: 5 }, () => {
+			const mesh = new THREE.Mesh(geoPaquete, matPaquete);
+			mesh.visible = false;
+			mesh.renderOrder = 6;
+			globo.add(mesh);
+			return { mesh, arco: null, t: 0, dur: 1, ida: true };
+		});
+		let proximo = 1.6;
+		const sobre = (pts: InstanceType<typeof THREE.Vector3>[], t: number, out: InstanceType<typeof THREE.Vector3>) => {
+			const f = t * PASOS;
+			const k = Math.min(PASOS - 1, Math.floor(f));
+			return out.copy(pts[k]).lerp(pts[k + 1], f - k);
+		};
+
+		// ---------- Tamaño ----------
+		let W = 1;
+		let H = 1;
+		let medidas = rotulos.map(() => ({ w: 0, h: 0 }));
+		const mide = () => {
+			medidas = rotulos.map((r) => ({ w: r.offsetWidth, h: r.offsetHeight }));
+		};
+		const ajusta = () => {
+			W = escena.clientWidth || 1;
+			H = escena.clientHeight || 1;
+			renderer.setSize(W, H, false);
+			camera.aspect = W / H;
+			// Esfera más chica en pantallas angostas para dejar aire a los rótulos.
+			camera.position.z = W < 380 ? 6.3 : 5.7;
+			camera.updateProjectionMatrix();
+			// Silueta de una esfera r=1 vista a distancia d: círculo de radio √(1−1/d²) en el plano z = 1/d.
+			const d = camera.position.z;
+			contornoL.position.z = 1 / d;
+			contornoL.scale.setScalar(Math.sqrt(1 - 1 / (d * d)));
+			mide();
+		};
+		new ResizeObserver(ajusta).observe(escena);
+		raiz.classList.add('vivo');
+		ajusta();
+		document.fonts?.ready.then(mide);
+
+		// ---------- Giro: automático + arrastre con inercia (solo puntero fino) ----------
+		const AUTO = reducido ? 0 : 0.14; // rad/s
+		let giro = GIRO0;
+		let incl = INCL;
+		let vel = AUTO;
+		let velX = 0;
+		let arrastrando = false;
+		let ultimoToque = -1e9;
+		let px = 0;
+		let py = 0;
+		let pt = 0;
+		let id: number | null = null;
+
+		raiz.addEventListener('pointerdown', (e) => {
+			if (e.pointerType === 'touch' || e.button !== 0 || id !== null) return;
+			id = e.pointerId;
+			raiz.setPointerCapture(e.pointerId);
+			arrastrando = true;
+			raiz.classList.add('arrastrando');
+			px = e.clientX;
+			py = e.clientY;
+			pt = performance.now();
+			vel = 0;
+			velX = 0;
+		});
+		raiz.addEventListener('pointermove', (e) => {
+			if (!arrastrando || e.pointerId !== id) return;
+			const ahora = performance.now();
+			const dt = Math.max(1, ahora - pt) / 1000;
+			const dx = e.clientX - px;
+			const dy = e.clientY - py;
+			const k = 2.6 / Math.max(W, 1);
+			giro += dx * k;
+			incl = Math.max(-0.2, Math.min(0.9, incl + dy * k));
+			// Velocidad suavizada para la inercia al soltar.
+			vel = vel * 0.6 + ((dx * k) / dt) * 0.4;
+			velX = velX * 0.6 + ((dy * k) / dt) * 0.4;
+			px = e.clientX;
+			py = e.clientY;
+			pt = ahora;
+		});
+		const suelta = (e: PointerEvent) => {
+			if (e.pointerId !== id) return;
+			id = null;
+			arrastrando = false;
+			raiz.classList.remove('arrastrando');
+			if (performance.now() - pt > 80) (vel = 0), (velX = 0);
+			vel = Math.max(-4, Math.min(4, vel));
+			velX = Math.max(-2, Math.min(2, velX));
+			ultimoToque = performance.now();
+		};
+		raiz.addEventListener('pointerup', suelta);
+		raiz.addEventListener('pointercancel', suelta);
+
+		// ---------- Bucle ----------
+		let visible = true;
+		let corriendo = false;
+		let previo = 0;
+		let reloj = 0;
+		let inicio = -1;
+		const v = new THREE.Vector3();
+		const n = new THREE.Vector3();
+		const aCam = new THREE.Vector3();
+		const estado = rotulos.map(() => ({ x: -1, y: -1, o: -1 }));
+		const ease = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
+
+		function cuadro(ahora: number) {
+			if (!corriendo) return;
+			requestAnimationFrame(cuadro);
+			if (previo && ahora - previo < 1000 / 62) return; // tope ~60 fps en pantallas de 120 Hz
+			const dt = previo ? Math.min(0.05, (ahora - previo) / 1000) : 0.016;
+			previo = ahora;
+			reloj += dt;
+			if (inicio < 0) inicio = reloj;
+			const te = reloj - inicio; // tiempo desde la entrada
+
+			if (!arrastrando) {
+				const pausa = (ahora - ultimoToque) / 1000;
+				const amort = Math.exp(-dt * 2.4);
+				vel *= amort;
+				velX *= amort;
+				// Tras una pausa, vuelve suave al giro automático y a la inclinación de reposo.
+				if (pausa > 1.6) {
+					const k = 1 - Math.exp(-dt * 0.9);
+					vel += (AUTO - vel) * k;
+					incl += (INCL - incl) * k * 0.8;
+				}
+				giro += vel * dt;
+				incl = Math.max(-0.2, Math.min(0.9, incl + velX * dt));
+			}
+			globo.rotation.set(incl, giro, 0, 'XYZ');
+			globo.updateMatrixWorld();
+
+			// Entrada: nodos y luego arcos que se trazan desde el centro, escalonados.
+			const eNodos = reducido ? 1 : ease(te / 0.6);
+			matAcento.opacity = eNodos;
+			matTinta.opacity = eNodos;
+			arcos.forEach((ar, i) => {
+				const e = reducido ? 1 : ease((te - 0.35 - i * 0.07) / 0.9);
+				ar.geo.setDrawRange(0, Math.round(e * PASOS) * 2);
+			});
+
+			// Paquetes.
+			const entradaLista = reducido || te > 1.6;
+			if (entradaLista && !reducido) {
+				proximo -= dt;
+				if (proximo <= 0) {
+					const libre = paquetes.find((p) => !p.arco);
+					if (libre) {
+						libre.arco = arcos[Math.floor(Math.random() * arcos.length)];
+						libre.t = 0;
+						libre.dur = 1.3 + libre.arco.largo * 0.55;
+						libre.ida = Math.random() < 0.55;
+						libre.mesh.visible = true;
+					}
+					proximo = 0.45 + Math.random() * 0.7;
+				}
+			}
+			for (const p of paquetes) {
+				if (!p.arco) continue;
+				p.t += dt / p.dur;
+				if (p.t >= 1) {
+					p.arco = null;
+					p.mesh.visible = false;
+					continue;
+				}
+				const s = p.t < 0.5 ? 2 * p.t * p.t : 1 - Math.pow(-2 * p.t + 2, 2) / 2;
+				sobre(p.arco.pts, p.ida ? s : 1 - s, p.mesh.position);
+			}
+
+			renderer.render(scene, camera);
+
+			// Rótulos: proyectados cada cuadro; ocultos según miren hacia atrás.
+			const cx = W / 2;
+			const cy = H / 2;
+			nodos.forEach((nodo, i) => {
+				v.copy(locales[i]).applyMatrix4(globo.matrixWorld);
+				n.copy(v).normalize();
+				aCam.copy(camera.position).sub(v).normalize();
+				const cara = n.dot(aCam);
+				let o = Math.min(1, Math.max(0, (cara - 0.12) / 0.25));
+				if (!nodo.hub) {
+					const ar = arcos.findIndex((a) => a.destino === i);
+					o *= reducido ? 1 : ease((te - 0.6 - ar * 0.07) / 0.7);
+				} else o *= eNodos;
+				v.project(camera);
+				const sx = (v.x * 0.5 + 0.5) * W;
+				const sy = (-v.y * 0.5 + 0.5) * H;
+				const dx = sx - cx;
+				const dy = sy - cy;
+				const r = Math.hypot(dx, dy) || 1;
+				const { w, h } = medidas[i];
+				const g = nodo.hub ? 12 : 9;
+				// Hacia afuera desde el centro: el rótulo se aleja del borde de la esfera.
+				let x = sx + (dx / r) * (w / 2 + g) - w / 2;
+				let y = sy + (dy / r) * (h / 2 + g) - h / 2;
+				x = Math.max(2, Math.min(W - w - 2, x));
+				y = Math.max(2, Math.min(H - h - 2, y));
+				const st = estado[i];
+				if (Math.abs(st.x - x) > 0.05 || Math.abs(st.y - y) > 0.05) {
+					rotulos[i].style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+					st.x = x;
+					st.y = y;
+				}
+				if (Math.abs(st.o - o) > 0.01) {
+					rotulos[i].style.opacity = o.toFixed(2);
+					st.o = o;
+				}
+			});
+		}
+
+		const arranca = () => {
+			const debe = visible && !document.hidden;
+			if (debe && !corriendo) {
+				corriendo = true;
+				previo = 0;
+				requestAnimationFrame(cuadro);
+			} else if (!debe) corriendo = false;
+		};
+		new IntersectionObserver(
+			(e) => {
+				visible = e.some((x) => x.isIntersecting);
+				arranca();
+			},
+			{ rootMargin: '80px 0px' }
+		).observe(raiz);
+		document.addEventListener('visibilitychange', arranca);
+		arranca();
+
+		// Limpieza si el nodo desaparece del documento.
+		const limpia = () => {
+			corriendo = false;
+			desechables.forEach((x) => x.dispose());
+			renderer.dispose();
+		};
+		window.addEventListener('pagehide', (e) => {
+			if (!e.persisted) limpia();
+		});
+	}
+</script>
