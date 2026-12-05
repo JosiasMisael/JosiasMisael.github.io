@@ -1,0 +1,169 @@
+---
+interface Props {
+	href: string;
+	variante?: 'primario' | 'borde' | 'texto';
+}
+const { href, variante = 'borde' } = Astro.props;
+// Píldoras de 48px. Sin sombras ni brillos: el hover solo cambia color y el clic hunde levemente.
+const base =
+	'inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 font-sans text-[16px] transition-[background-color,border-color,color,scale] duration-200 ease-out active:scale-[0.97] active:duration-100';
+const estilos = {
+	primario: 'bg-mostaza font-semibold text-bg hover:bg-[#ebb94a]',
+	borde: 'border border-line-hi font-medium text-ink hover:border-muted',
+	texto: 'px-2 font-medium text-ink underline decoration-line-hi underline-offset-[6px] hover:decoration-ink'
+};
+// El principal es "magnético": con mouse se acerca al puntero (propiedad `translate`, así el `scale`
+// del clic sigue intacto) y su etiqueta se mueve un poco más (paralaje). Solo el principal lleva la
+// envoltura: en la variante "texto" un inline-flex cortaría el subrayado.
+const magnetico = variante === 'primario';
+---
+
+{
+	magnetico ? (
+		<a href={href} class={`${base} ${estilos[variante]} magnetico`} data-magnetico>
+			<span class="etiqueta" data-etiqueta>
+				<slot />
+			</span>
+		</a>
+	) : (
+		<a href={href} class={`${base} ${estilos[variante]}`}>
+			<slot />
+		</a>
+	)
+}
+
+<style>
+	/* Sin capa: gana a las utilidades de Tailwind. El regreso (al salir del área) es una transición CSS. */
+	.magnetico {
+		transition-property: background-color, color, scale, translate;
+		transition-duration: 200ms, 200ms, 200ms, 300ms;
+		transition-timing-function: ease-out, ease-out, ease-out, var(--ease-out);
+	}
+	.magnetico:active {
+		transition-duration: 100ms, 100ms, 100ms, 300ms;
+	}
+	.etiqueta {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		transition: translate 300ms var(--ease-out);
+	}
+	/* Mientras sigue al puntero, el suavizado lo hace el script (rAF): sin transición de translate. */
+	.magnetico.siguiendo {
+		transition-property: background-color, color, scale;
+	}
+	.magnetico.siguiendo .etiqueta {
+		transition: none;
+	}
+</style>
+
+<script>
+	// Un solo script para todos los botones principales de la página (Astro lo incluye una vez).
+	const botones = [...document.querySelectorAll<HTMLElement>('[data-magnetico]')];
+	const fino = window.matchMedia('(hover: hover) and (pointer: fine)');
+
+	if (botones.length) {
+		const MAX = 6; // px que se mueve el botón
+		const EXTRA = 2; // px adicionales de la etiqueta
+		const MARGEN = 24; // px alrededor del botón donde ya "atrae"
+
+		type Estado = {
+			el: HTMLElement;
+			etiqueta: HTMLElement | null;
+			rect: DOMRect | null;
+			x: number; y: number; // posición actual
+			tx: number; ty: number; // objetivo
+			activo: boolean;
+		};
+		const estados: Estado[] = botones.map((el) => ({
+			el,
+			etiqueta: el.querySelector<HTMLElement>('[data-etiqueta]'),
+			rect: null,
+			x: 0, y: 0, tx: 0, ty: 0,
+			activo: false
+		}));
+
+		let cuadro = 0;
+		let px = 0, py = 0;
+		let pendiente = false;
+
+		const soltar = (s: Estado) => {
+			if (!s.activo) return;
+			s.activo = false;
+			s.x = s.y = s.tx = s.ty = 0;
+			s.el.classList.remove('siguiendo');
+			// La transición CSS de 300 ms lo devuelve a su sitio.
+			s.el.style.translate = '';
+			if (s.etiqueta) s.etiqueta.style.translate = '';
+		};
+
+		const pintar = () => {
+			cuadro = 0;
+			let mover = false;
+			for (const s of estados) {
+				if (pendiente) {
+					// Caja sin el desplazamiento que ya tiene aplicado.
+					const r = s.el.getBoundingClientRect();
+					s.rect = new DOMRect(r.left - s.x, r.top - s.y, r.width, r.height);
+				}
+				const r = s.rect!;
+				const mx = r.width / 2 + MARGEN;
+				const my = r.height / 2 + MARGEN;
+				const dx = px - (r.left + r.width / 2);
+				const dy = py - (r.top + r.height / 2);
+				const dentro = Math.abs(dx) <= mx && Math.abs(dy) <= my && r.width > 0;
+				if (!dentro) {
+					soltar(s);
+					continue;
+				}
+				if (!s.activo) {
+					s.activo = true;
+					s.el.classList.add('siguiendo');
+				}
+				s.tx = (dx / mx) * MAX;
+				s.ty = (dy / my) * MAX;
+				s.x += (s.tx - s.x) * 0.2;
+				s.y += (s.ty - s.y) * 0.2;
+				s.el.style.translate = `${s.x.toFixed(2)}px ${s.y.toFixed(2)}px`;
+				if (s.etiqueta) {
+					s.etiqueta.style.translate = `${((s.x / MAX) * EXTRA).toFixed(2)}px ${((s.y / MAX) * EXTRA).toFixed(2)}px`;
+				}
+				if (Math.abs(s.tx - s.x) > 0.05 || Math.abs(s.ty - s.y) > 0.05) mover = true;
+			}
+			pendiente = false;
+			if (mover) cuadro = requestAnimationFrame(pintar);
+		};
+
+		// Las cajas se miden de nuevo solo tras scroll o cambio de tamaño (no en cada movimiento).
+		const invalidar = () => {
+			pendiente = true;
+		};
+		invalidar();
+
+		document.addEventListener(
+			'pointermove',
+			(e) => {
+				if (e.pointerType !== 'mouse' || !fino.matches) return;
+				px = e.clientX;
+				py = e.clientY;
+				if (!cuadro) cuadro = requestAnimationFrame(pintar);
+			},
+			{ passive: true }
+		);
+		const soltarTodos = () => {
+			cancelAnimationFrame(cuadro);
+			cuadro = 0;
+			estados.forEach(soltar);
+		};
+		document.documentElement.addEventListener('pointerleave', soltarTodos);
+		window.addEventListener(
+			'scroll',
+			() => {
+				invalidar();
+				if (estados.some((s) => s.activo)) soltarTodos();
+			},
+			{ passive: true }
+		);
+		window.addEventListener('resize', invalidar, { passive: true });
+	}
+</script>

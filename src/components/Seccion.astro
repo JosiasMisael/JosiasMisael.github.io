@@ -1,0 +1,32 @@
+---
+
+interface Props {
+	id: string;
+	titulo?: string;
+	texto?: string;
+	alterna?: boolean;
+	/** Parte del título que se resalta en petróleo (cursiva), p. ej. "para su negocio". */
+	resalta?: string;
+	/** Intensidad del fondo global (FondoGlobal) mientras esta sección cruza el centro de la pantalla. */
+	intensidad?: 'pleno' | 'tenue' | 'minimo';
+}
+const { id, titulo, texto, alterna = false, resalta, intensidad = 'tenue' } = Astro.props;
+const partes = titulo && resalta && titulo.includes(resalta) ? titulo.split(resalta) : null;
+---
+
+<section id={id} data-fondo={intensidad} class:list={['border-t border-line', alterna && 'bg-bg-alt/60']}>
+	<div class:list={['mx-auto flex max-w-[1120px] flex-col gap-12 px-6 py-[clamp(64px,9vw,120px)]']}>
+		{
+			titulo && (
+				<div class="reveal flex max-w-[42rem] flex-col gap-4">
+					<h2 class="text-balance font-display text-[clamp(2rem,3.8vw,2.9rem)] font-medium leading-[1.08] tracking-[-0.02em]">
+							{partes ? <>{partes[0]}<span class="resalta">{resalta}</span>{partes.slice(1).join(resalta)}</> : titulo}
+						</h2>
+					<span aria-hidden="true" class="linea-scroll h-px w-12 bg-line-hi" />
+					{texto && <p class="text-pretty text-[1.08rem] text-muted">{texto}</p>}
+				</div>
+			)
+		}
+		<slot />
+	</div>
+</section>

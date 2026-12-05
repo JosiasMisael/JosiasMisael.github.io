@@ -1,0 +1,130 @@
+---
+import '@fontsource-variable/hanken-grotesk';
+import '@fontsource-variable/fraunces/opsz.css';
+import '@fontsource-variable/fraunces/opsz-italic.css';
+import '@fontsource-variable/jetbrains-mono';
+import '../styles/global.css';
+import { sitio } from '../data/site';
+import fuenteDisplay from '@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2?url';
+import fuenteTexto from '@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2?url';
+
+// WhatsApp y LinkedIn exigen URL absoluta: depende de `site` en astro.config.mjs.
+const ogImagen = new URL('/og.png', Astro.site ?? Astro.url).href;
+---
+
+<!doctype html>
+<html lang="es">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<meta name="theme-color" content="#0D131C" />
+		<title>{sitio.titulo}</title>
+		<meta name="description" content={sitio.descripcion} />
+		<meta property="og:title" content={sitio.titulo} />
+		<meta property="og:description" content={sitio.descripcion} />
+		<meta property="og:type" content="website" />
+		<meta property="og:locale" content="es_GT" />
+		<meta property="og:image" content={ogImagen} />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content={`${sitio.nombre}: desarrollo de software a la medida`} />
+		<meta name="twitter:card" content="summary_large_image" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<!-- Las dos fuentes del primer pantallazo se piden de inmediato: menos tiempo con la fuente de respaldo. -->
+		<link rel="preload" as="font" type="font/woff2" href={fuenteDisplay} crossorigin />
+		<link rel="preload" as="font" type="font/woff2" href={fuenteTexto} crossorigin />
+		<script is:inline>
+			document.documentElement.classList.add('js');
+			// Si el script de animaciones no llega a correr (red lenta, bloqueado), el contenido se muestra igual.
+			window.setTimeout(function () {
+				if (!window.__animado) document.documentElement.classList.add('sin-animar');
+			}, 2500);
+			if (!(window.CSS && CSS.supports('animation-timeline: view()')) && 'IntersectionObserver' in window) {
+				document.documentElement.classList.add('reveal-js');
+			}
+		</script>
+	</head>
+	<body class="bg-bg antialiased">
+		<div aria-hidden="true" class="barra-progreso"></div>
+		<a href="#inicio" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:text-bg">Saltar al contenido</a>
+		<slot />
+	</body>
+</html>
+
+<script>
+	import { movimientoReducido } from '../data/movimiento';
+	import { scroll, animate, inView, stagger } from 'motion';
+	import Lenis from 'lenis';
+	import 'lenis/dist/lenis.css';
+
+	(window as unknown as { __animado: boolean }).__animado = true;
+	const reducido = movimientoReducido();
+
+	// Scroll suave con inercia (solo escritorio con puntero fino y sin movimiento reducido).
+	// Lenis mueve el scroll nativo, así que las animaciones ligadas al scroll (CSS y Motion) siguen igual.
+	const punteroFino = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+	if (!reducido && punteroFino) {
+		const lenis = new Lenis({ autoRaf: true, lerp: 0.1, anchors: { offset: -80 } });
+		document.documentElement.classList.add('scroll-suave');
+		(window as unknown as { lenis: Lenis }).lenis = lenis;
+	}
+	const easeOut = [0.23, 1, 0.32, 1] as const;
+
+	// Grupos escalonados: una sola entrada por contenedor [data-escalonar], una sola vez.
+	// Los huecos se acortan (stagger con easeOut) para leerse como ola y no como metrónomo.
+	// Atributos opcionales: data-paso (s entre elementos), data-y (px), data-s (escala inicial).
+	// Si el script llegó tarde, el respaldo ya mostró todo: no se vuelve a ocultar para animarlo.
+	const tarde = document.documentElement.classList.contains('sin-animar');
+	if (!tarde) document.querySelectorAll<HTMLElement>('[data-escalonar]').forEach((grupo) => {
+		const items = [...grupo.querySelectorAll<HTMLElement>('[data-item]')];
+		if (!items.length) return;
+		const paso = Number(grupo.dataset.paso ?? '0.08');
+		const y = Number(grupo.dataset.y ?? '20');
+		const s = Number(grupo.dataset.s ?? '1');
+		const detener = inView(
+			grupo,
+			() => {
+				animate(
+					items,
+					reducido
+						? { opacity: [0, 1] }
+						: { opacity: [0, 1], transform: [`translateY(${y}px) scale(${s})`, 'translateY(0px) scale(1)'] },
+					{
+						duration: reducido ? 0.4 : 0.6,
+						ease: easeOut,
+						delay: reducido ? 0 : stagger(paso, { ease: 'easeOut' })
+					}
+				);
+				detener();
+			},
+			{ amount: 0.2 }
+		);
+	});
+
+	// La barra de progreso es un indicador, no un desplazamiento: se mantiene incluso con movimiento reducido.
+	const barra = document.querySelector<HTMLElement>('.barra-progreso');
+	if (barra) {
+		scroll(animate(barra, { transform: ['scaleX(0)', 'scaleX(1)'] }, { ease: 'linear' }));
+	}
+
+	// Respaldo de las entradas al hacer scroll cuando no hay animation-timeline.
+	if (document.documentElement.classList.contains('reveal-js')) {
+		const obs = new IntersectionObserver(
+			(entradas) => {
+				let orden = 0;
+				for (const e of entradas) {
+					if (!e.isIntersecting) continue;
+					const el = e.target as HTMLElement;
+					// Escalonado leve entre los que entran juntos.
+					el.style.transitionDelay = `${Math.min(orden, 5) * 70}ms`;
+					el.classList.add('visible');
+					obs.unobserve(el);
+					orden++;
+				}
+			},
+			{ rootMargin: '0px 0px -12% 0px', threshold: 0.1 }
+		);
+		document.querySelectorAll('.reveal').forEach((el) => obs.observe(el));
+	}
+</script>
