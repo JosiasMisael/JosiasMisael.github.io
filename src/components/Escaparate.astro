@@ -1,0 +1,1332 @@
+---
+/*
+ * Escaparate: pista horizontal anclada con maquetas de producto hechas en HTML/CSS.
+ *
+ * Cómo se mapea el scroll (escritorio ≥768px de ancho y ≥620px de alto, sin movimiento reducido):
+ * - .esc-alto mide 100svh + 2400px; dentro, .esc-vista es sticky (top 0, alto 100svh).
+ * - .esc-alto es el sujeto de una línea de tiempo de vista con nombre (--esc). El rango
+ *   "contain" va de cuando su borde superior toca el techo de la ventana a cuando su borde
+ *   inferior toca el piso: exactamente el tramo en que la vista está anclada.
+ * - La pista (.esc-pista, ancho max-content) se traslada de 0 a calc(-100% + 100vw): el % es
+ *   relativo a su propio ancho, así que el recorrido cuadra sin medir nada.
+ * - Cada maqueta añade su propio translateX (--p) sobre la misma línea de tiempo: paralaje.
+ * Respaldo: sin animation-timeline pero con JS, Motion scroll() hace lo mismo (una medición por
+ * cambio de tamaño, nunca por cuadro). Sin JS en esos navegadores, o en móvil / movimiento
+ * reducido: fila nativa con scroll-snap dentro de su propio contenedor.
+ */
+const maquetas = [
+	{ id: 'pos', pie: 'POS · inventario en tiempo real', desc: 'Un punto de venta: ticket con productos, total con IVA y botón de cobro, descontando inventario en tiempo real.' },
+	{ id: 'saas', pie: 'Panel de gestión · ventas del mes', desc: 'Un panel de gestión para su empresa: menú lateral, indicadores del mes y gráfica de ventas por día.' },
+	{ id: 'int', pie: 'Integración · pedido → factura', desc: 'Una integración entre sistemas: el ERP envía pedidos a una API que los pasa a facturación mediante webhooks y colas.' },
+	{ id: 'aut', pie: 'Automatización · aprobaciones y firma', desc: 'Un flujo de aprobación automatizado: solicitud de compra aprobada por área y finanzas, en espera de firma electrónica.' },
+	{ id: 'web', pie: 'Tienda en línea · pedidos por WhatsApp', desc: 'Una tienda en línea: catálogo con precios, carrito y botones para pagar en línea o pedir por WhatsApp.' },
+	{ id: 'mon', pie: 'Vigilancia · avisos antes que sus clientes', desc: 'Monitoreo: disponibilidad de 30 días y una alerta de latencia que avisa al equipo antes de que la note un cliente.' },
+	{ id: 'app', pie: 'App móvil · pedidos y seguimiento', desc: 'Una aplicación móvil: el cliente ve su pedido en camino, con las etapas confirmadas y la hora estimada de entrega.' }
+];
+const pie = (id: string) => maquetas.find((m) => m.id === id)!.pie;
+
+// Ventas por día (gráfica estática del panel de gestión).
+const barras = [42, 58, 51, 66, 74, 61, 88];
+// Disponibilidad diaria (30 días): 1 = sin incidentes, 0.5 = degradado.
+const dias = Array.from({ length: 30 }, (_, i) => (i === 19 ? 0.5 : 1));
+---
+
+<section id="escaparate" data-fondo="minimo" class="esc border-t border-line" aria-labelledby="esc-titulo">
+	<div class="esc-alto">
+		<div class="esc-vista">
+			<div class="esc-pista">
+				<div class="esc-cabeza esc-capa" style="--p: 6vw">
+					<h2 id="esc-titulo" class="text-balance font-display text-[clamp(2rem,4.2vw,3.4rem)] font-medium leading-[1.06] tracking-[-0.02em]">
+						Lo que puede tener <span class="resalta">funcionando</span>
+					</h2>
+					<p class="text-pretty text-[1.08rem] text-muted">
+						Así se ve en el día a día: pantallas como las que usarían su equipo y sus clientes. Los datos son de ejemplo.
+					</p>
+					<p aria-hidden="true" class="esc-pista-hint font-mono text-[0.78rem] text-dim">
+						<span class="esc-hint-escritorio">Siga bajando</span><span class="esc-hint-movil">Deslice para ver más</span>
+						<svg viewBox="0 0 24 12" class="h-3 w-6"><path d="M1 6h20m-5-4.5L21 6l-5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+					</p>
+					<ul class="sr-only">
+						{maquetas.map((m) => <li>{m.desc}</li>)}
+					</ul>
+				</div>
+
+				<div class="esc-items" aria-hidden="true">
+					<!-- Punto de venta -->
+					<figure class="esc-item esc-capa esc-arriba" style="--p: -2vw; --y: 13svh; --w: clamp(260px, 21vw, 330px)">
+						<div class="esc-giro">
+							<figcaption class="esc-pie">{pie('pos')}</figcaption>
+						<div class="mq">
+							<div class="mq-barra">
+								<span class="mq-titulo">Caja 2 · Sucursal Centro</span>
+								<span class="mq-chip mq-chip--ok"><i class="mq-punto"></i>En línea</span>
+							</div>
+							<ul class="pos-lista">
+								<li><span>Café molido 454 g <em>×2</em></span><b>Q 96.00</b></li>
+								<li><span>Leche entera 1 L <em>×3</em></span><b>Q 36.75</b></li>
+								<li><span>Pan dulce <em>×6</em></span><b>Q 18.00</b></li>
+								<li><span>Azúcar 2 kg <em>×1</em></span><b>Q 22.50</b></li>
+							</ul>
+							<div class="pos-stock"><span>Inventario · café 454 g</span><span><s>41</s> → 39</span></div>
+							<div class="pos-total">
+								<span>Total <small>IVA incluido</small></span>
+								<b data-cuenta>Q 173.25</b>
+							</div>
+							<div class="mq-boton">Cobrar Q 173.25</div>
+						</div>
+						</div>
+					</figure>
+
+					<!-- Panel de gestión -->
+					<figure class="esc-item esc-capa esc-abajo" style="--p: 3vw; --y: 9svh; --w: clamp(340px, 30vw, 470px)">
+						<div class="esc-giro">
+							<figcaption class="esc-pie">{pie('saas')}</figcaption>
+						<div class="mq saas">
+							<nav class="saas-lado">
+								<span class="saas-logo"></span>
+								<svg viewBox="0 0 16 16" class="on"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z" /></svg>
+								<svg viewBox="0 0 16 16"><path d="M2 13V7m4 6V3m4 10V8m4 5V5" /></svg>
+								<svg viewBox="0 0 16 16"><path d="M3 4h10M3 8h10M3 12h6" /></svg>
+								<svg viewBox="0 0 16 16"><circle cx="8" cy="6" r="3" /><path d="M2.5 14c1-3 3-4 5.5-4s4.5 1 5.5 4" /></svg>
+							</nav>
+							<div class="saas-cuerpo">
+								<div class="saas-top">
+									<span class="saas-org"><i>CD</i>Comercial Demo, S.A.<svg viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" /></svg></span>
+									<span class="saas-mes">Diciembre</span>
+								</div>
+								<div class="saas-kpis">
+									<div><span>Ventas</span><b data-cuenta>Q 84,320</b><em class="sube" data-cuenta>+12.4 %</em></div>
+									<div><span>Pedidos</span><b data-cuenta>1,248</b><em class="sube">+3.1 %</em></div>
+									<div><span>Por cobrar</span><b>Q 9,610</b><em>14 facturas</em></div>
+								</div>
+								<div class="saas-graf">
+									<div class="saas-graf-top"><span>Ventas por día</span><span>últimos 7 días</span></div>
+									<svg viewBox="0 0 280 92" preserveAspectRatio="none">
+										<path d="M0 22.5h280M0 45.5h280M0 68.5h280" class="eje" />
+										{barras.map((v, i) => <rect x={8 + i * 39.5} y={92 - v} width="24" height={v} rx="2" class={i === barras.length - 1 ? 'hoy' : ''} />)}
+									</svg>
+									<div class="saas-dias"><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span><span>Lun</span><span>Mar</span><span>Hoy</span></div>
+								</div>
+							</div>
+						</div>
+						</div>
+					</figure>
+
+					<!-- Integraciones -->
+					<figure class="esc-item esc-capa esc-arriba" style="--p: -3vw; --y: 9svh; --w: clamp(300px, 26vw, 400px)">
+						<div class="esc-giro">
+							<figcaption class="esc-pie">{pie('int')}</figcaption>
+						<div class="mq">
+							<div class="mq-barra">
+								<span class="mq-titulo">Flujo · pedido → factura</span>
+								<span class="mq-chip mq-chip--ok"><i class="mq-punto"></i>Activo</span>
+							</div>
+							<div class="int-flujo">
+								<div class="int-nodo"><svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11zM2.5 6.5h11M6 6.5v6" /></svg><b>ERP</b><span>pedidos</span></div>
+								<div class="int-linea"><span class="int-viaje"></span></div>
+								<div class="int-nodo int-nodo--api"><svg viewBox="0 0 16 16"><path d="M5.5 4L2 8l3.5 4M10.5 4L14 8l-3.5 4" /></svg><b>API</b><span>webhook</span></div>
+								<div class="int-linea"><span class="int-viaje int-viaje--2"></span></div>
+								<div class="int-nodo"><svg viewBox="0 0 16 16"><path d="M4 1.8h6l3 3v9.4H4zM10 1.8v3h3M6.5 8.5h4M6.5 11h4" /></svg><b>Facturación</b><span>FEL</span></div>
+							</div>
+							<ul class="int-log">
+								<li><span class="ok">200</span><span>POST /webhooks/pedidos</span><span>84 ms</span></li>
+								<li><span class="ok">200</span><span>POST /facturas/emitir</span><span>212 ms</span></li>
+								<li><span class="cola">cola</span><span>facturas.pendientes</span><span>0</span></li>
+							</ul>
+						</div>
+						</div>
+					</figure>
+
+					<!-- Automatización -->
+					<figure class="esc-item esc-capa esc-abajo" style="--p: 2vw; --y: 13svh; --w: clamp(285px, 21vw, 320px)">
+						<div class="esc-giro">
+							<figcaption class="esc-pie">{pie('aut')}</figcaption>
+						<div class="mq">
+							<div class="mq-barra">
+								<span class="mq-titulo">Solicitud de compra #0412</span>
+								<span class="mq-num">Q 12,800.00</span>
+							</div>
+							<ol class="aut-pasos">
+								<li class="hecho"><i></i><div><b>Solicitud creada</b><span>Compras · lun 09:12</span></div></li>
+								<li class="hecho"><i></i><div><b>Aprobación jefe de área</b><span>Aprobado · lun 10:40</span></div></li>
+								<li class="hecho"><i></i><div><b>Aprobación finanzas</b><span>Aprobado · lun 15:05</span></div></li>
+								<li class="actual"><i></i><div><b>Firma electrónica</b><span>Enviada al firmante · pendiente</span></div></li>
+								<li><i></i><div><b>Orden enviada al proveedor</b><span>Automático al firmar</span></div></li>
+							</ol>
+						</div>
+						</div>
+					</figure>
+
+					<!-- Tienda en línea -->
+					<figure class="esc-item esc-capa esc-arriba" style="--p: -2vw; --y: 14svh; --w: clamp(320px, 27vw, 420px)">
+						<div class="esc-giro">
+							<figcaption class="esc-pie">{pie('web')}</figcaption>
+						<div class="mq">
+							<div class="mq-barra">
+								<span class="mq-titulo">su-negocio.com/tienda</span>
+								<span class="mq-num">carrito · 3</span>
+							</div>
+							<div class="web-grid">
+								<div class="web-prod"><i></i><b>Café de altura 454 g</b><span>Q 48.00</span></div>
+								<div class="web-prod"><i></i><b>Taza artesanal</b><span>Q 65.00</span></div>
+								<div class="web-prod"><i></i><b>Kit de regalo</b><span>Q 185.00</span></div>
+							</div>
+							<div class="web-acciones">
+								<div class="mq-boton">Pagar en línea</div>
+								<div class="web-wa">Pedir por WhatsApp</div>
+							</div>
+						</div>
+						</div>
+					</figure>
+
+					<!-- Monitoreo -->
+					<figure class="esc-item esc-capa esc-abajo" style="--p: 3vw; --y: 10svh; --w: clamp(280px, 23vw, 350px)">
+						<div class="esc-giro">
+							<figcaption class="esc-pie">{pie('mon')}</figcaption>
+						<div class="mq">
+							<div class="mq-barra">
+								<span class="mq-titulo">su-sistema · en línea</span>
+								<span class="mq-chip mq-chip--ok"><i class="mq-punto mq-punto--vivo"></i>Operativo</span>
+							</div>
+							<div class="mon-cifra"><b>99.98 %</b><span>disponibilidad · 30 días</span></div>
+							<div class="mon-dias">{dias.map((d) => <i class={d < 1 ? 'deg' : ''} />)}</div>
+							<div class="mon-eje"><span>hace 30 días</span><span>hoy</span></div>
+							<div class="mon-alerta">
+								<svg viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13zM8 6.5v3.2M8 11.6v.1" /></svg>
+								<div><b>El pago en línea está respondiendo lento</b><span>Ya lo estamos atendiendo · hace 2 min</span></div>
+							</div>
+						</div>
+						</div>
+					</figure>
+
+					<!-- App móvil -->
+					<figure class="esc-item esc-capa esc-arriba" style="--p: 0vw; --y: 6svh; --w: clamp(220px, 17vw, 260px)">
+						<div class="esc-giro">
+							<figcaption class="esc-pie">{pie('app')}</figcaption>
+						<div class="mq app">
+							<div class="app-isla" aria-hidden="true"></div>
+							<div class="app-cabeza"><span>Hola, Ana</span><b>Su pedido va en camino</b></div>
+							<div class="app-eta"><span>Llega aprox.</span><b>12:40</b></div>
+							<ol class="ci-etapas">
+								<li class="hecho"><i></i><span>Pedido recibido</span><em>11:58</em></li>
+								<li class="hecho"><i></i><span>Pago confirmado</span><em>11:59</em></li>
+								<li class="hecho"><i></i><span>Preparado</span><em>12:15</em></li>
+								<li class="actual"><i></i><span>En camino</span><em>ahora</em></li>
+							</ol>
+							<div class="ci-barra"><span></span></div>
+							<div class="app-nav" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
+						</div>
+						</div>
+					</figure>
+				</div>
+			</div>
+			<div class="esc-progreso" aria-hidden="true"><span></span></div>
+		</div>
+	</div>
+</section>
+
+<style>
+	/* ---------- Base (móvil, movimiento reducido y navegadores sin soporte): fila nativa ---------- */
+	.esc {
+		overflow: clip;
+	}
+	.esc-vista {
+		position: relative;
+		padding-block: clamp(64px, 9vw, 120px);
+	}
+	.esc-pista {
+		position: relative;
+		z-index: 1;
+	}
+	.esc-cabeza {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		max-width: 42rem;
+		padding-inline: max(24px, calc((100vw - 1120px) / 2 + 24px));
+		box-sizing: content-box;
+	}
+	.esc-pista-hint {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.6rem;
+		margin-top: 0.25rem;
+	}
+	.esc-hint-escritorio {
+		display: none;
+	}
+	.esc-items {
+		display: flex;
+		align-items: flex-start;
+		gap: 16px;
+		margin-top: 2.5rem;
+		padding: 4px max(24px, calc((100vw - 1120px) / 2 + 24px)) 20px;
+		scroll-padding-inline: max(24px, calc((100vw - 1120px) / 2 + 24px));
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scroll-snap-type: x mandatory;
+		scrollbar-width: thin;
+		scrollbar-color: var(--color-line-hi) transparent;
+	}
+	.esc-item {
+		flex: none;
+		width: min(84vw, var(--w));
+		margin: 0;
+		scroll-snap-align: start;
+	}
+	.esc-progreso {
+		display: none;
+	}
+
+	/* ---------- Pie de cada maqueta ---------- */
+	.esc-pie {
+		margin-bottom: 0.6rem;
+		font-family: var(--font-mono);
+		font-size: 0.7rem;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--color-dim);
+	}
+
+	/* ---------- Maquetas: piezas comunes ---------- */
+	.mq {
+		position: relative;
+		border: 1px solid var(--color-line-hi);
+		border-radius: 10px;
+		background: var(--color-surface);
+		
+		font-family: var(--font-sans);
+		font-size: 12px;
+		line-height: 1.4;
+		color: var(--color-ink);
+		font-variant-numeric: tabular-nums;
+		overflow: clip;
+	}
+	.mq-barra {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 9px 12px;
+		border-bottom: 1px solid var(--color-line);
+		background: var(--color-surface-hi);
+	}
+	.mq-titulo {
+		font-weight: 600;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.mq-num {
+		font-family: var(--font-mono);
+		font-size: 11px;
+		color: var(--color-dim);
+		white-space: nowrap;
+	}
+	.mq-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 2px 8px;
+		border-radius: 99px;
+		font-size: 11px;
+		white-space: nowrap;
+	}
+	.mq-chip--ok {
+		color: var(--color-accent);
+		background: color-mix(in oklab, var(--color-accent) 12%, transparent);
+	}
+	.mq-punto {
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: currentColor;
+	}
+	.mq-boton {
+		margin: 0 12px 12px;
+		padding: 9px;
+		border-radius: 7px;
+		background: var(--color-accent);
+		color: var(--color-bg);
+		font-weight: 600;
+		font-size: 13px;
+		text-align: center;
+	}
+	.mq svg {
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.4;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	/* POS */
+	.pos-lista {
+		padding: 4px 12px;
+	}
+	.pos-lista li {
+		display: flex;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 7px 0;
+		border-bottom: 1px dashed var(--color-line);
+	}
+	.pos-lista em {
+		font-style: normal;
+		color: var(--color-dim);
+		margin-left: 4px;
+	}
+	.pos-lista b {
+		font-weight: 500;
+		white-space: nowrap;
+	}
+	.pos-stock {
+		display: flex;
+		justify-content: space-between;
+		gap: 8px;
+		white-space: nowrap;
+		margin: 8px 12px 0;
+		padding: 6px 8px;
+		border-radius: 6px;
+		background: color-mix(in oklab, var(--color-accent) 10%, transparent);
+		color: var(--color-accent);
+		font-family: var(--font-mono);
+		font-size: 10.5px;
+	}
+	.pos-stock s {
+		color: var(--color-dim);
+	}
+	.pos-total {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		padding: 12px;
+	}
+	.pos-total small {
+		display: block;
+		font-size: 10.5px;
+		color: var(--color-dim);
+	}
+	.pos-total b {
+		font-family: var(--font-sans);
+		font-size: 22px;
+		font-weight: 600;
+		letter-spacing: -0.01em;
+	}
+
+	/* SaaS */
+	.saas {
+		display: grid;
+		grid-template-columns: 40px 1fr;
+	}
+	.saas-lado {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 14px;
+		padding: 12px 0;
+		border-right: 1px solid var(--color-line);
+		background: var(--color-bg-alt);
+		color: var(--color-dim);
+	}
+	.saas-lado svg {
+		width: 15px;
+		height: 15px;
+	}
+	.saas-lado svg.on {
+		color: var(--color-accent);
+	}
+	.saas-logo {
+		width: 18px;
+		height: 18px;
+		border-radius: 5px;
+		border: 1.5px solid var(--color-accent);
+		margin-bottom: 4px;
+	}
+	.saas-cuerpo {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		padding: 10px 12px 12px;
+		min-width: 0;
+	}
+	.saas-top {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 8px;
+	}
+	.saas-org {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		padding: 4px 8px 4px 4px;
+		border: 1px solid var(--color-line-hi);
+		border-radius: 7px;
+		font-weight: 600;
+		white-space: nowrap;
+		min-width: 0;
+	}
+	.saas-org i {
+		display: grid;
+		place-items: center;
+		width: 18px;
+		height: 18px;
+		border-radius: 4px;
+		background: var(--color-accent);
+		color: var(--color-bg);
+		font-style: normal;
+		font-size: 9px;
+		font-weight: 700;
+	}
+	.saas-org svg {
+		width: 9px;
+		height: 6px;
+		color: var(--color-dim);
+	}
+	.saas-mes {
+		color: var(--color-dim);
+		font-size: 11px;
+	}
+	.saas-kpis {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 6px;
+	}
+	.saas-kpis div {
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		padding: 7px 8px;
+		border: 1px solid var(--color-line);
+		border-radius: 7px;
+		min-width: 0;
+	}
+	.saas-kpis span {
+		font-size: 10.5px;
+		color: var(--color-dim);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.saas-kpis b {
+		font-family: var(--font-sans);
+		font-size: 15px;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	.saas-kpis em {
+		font-style: normal;
+		font-size: 10.5px;
+		color: var(--color-dim);
+	}
+	.saas-kpis em.sube {
+		color: var(--color-accent);
+	}
+	.saas-graf {
+		padding: 8px 8px 6px;
+		border: 1px solid var(--color-line);
+		border-radius: 7px;
+	}
+	.saas-graf-top {
+		display: flex;
+		justify-content: space-between;
+		margin-bottom: 6px;
+		font-size: 10.5px;
+		color: var(--color-dim);
+	}
+	.saas-graf-top span:first-child {
+		color: var(--color-ink);
+		font-weight: 600;
+	}
+	.saas-graf svg {
+		display: block;
+		width: 100%;
+		height: 78px;
+	}
+	.saas-graf .eje {
+		stroke: var(--color-line);
+		stroke-width: 1;
+		stroke-dasharray: 3 3;
+		vector-effect: non-scaling-stroke;
+	}
+	.saas-graf rect {
+		fill: color-mix(in oklab, var(--color-accent) 45%, var(--color-surface));
+		stroke: none;
+	}
+	.saas-graf rect.hoy {
+		fill: var(--color-accent);
+	}
+	.saas-dias {
+		display: grid;
+		grid-template-columns: repeat(7, 1fr);
+		margin-top: 4px;
+		font-size: 9.5px;
+		color: var(--color-dim);
+		text-align: center;
+	}
+
+	/* Integraciones */
+	.int-flujo {
+		display: flex;
+		align-items: center;
+		padding: 18px 12px 14px;
+	}
+	.int-nodo {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 2px;
+		flex: none;
+		width: 74px;
+		padding: 8px 4px;
+		border: 1px solid var(--color-line-hi);
+		border-radius: 8px;
+		background: var(--color-surface-hi);
+		text-align: center;
+	}
+	.int-nodo svg {
+		width: 16px;
+		height: 16px;
+		color: var(--color-muted);
+		margin-bottom: 2px;
+	}
+	.int-nodo b {
+		font-size: 11.5px;
+		font-weight: 600;
+	}
+	.int-nodo span {
+		font-family: var(--font-mono);
+		font-size: 9.5px;
+		color: var(--color-dim);
+	}
+	.int-nodo--api {
+		border-color: color-mix(in oklab, var(--color-accent) 55%, var(--color-line-hi));
+	}
+	.int-nodo--api svg {
+		color: var(--color-accent);
+	}
+	.int-linea {
+		position: relative;
+		flex: 1;
+		height: 2px;
+		margin-inline: 4px;
+		background: repeating-linear-gradient(90deg, var(--color-line-hi) 0 4px, transparent 4px 7px);
+		overflow: clip;
+		overflow-clip-margin: 4px;
+	}
+	/* Un paquete viaja por la línea: se traslada el contenedor entero (transform en HTML, no en SVG). */
+	.int-viaje {
+		position: absolute;
+		inset: 0;
+		transform: translateX(-100%);
+	}
+	.int-viaje::after {
+		content: '';
+		position: absolute;
+		right: -3px;
+		top: -2px;
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: var(--color-accent);
+	}
+	.int-log {
+		margin: 0 12px 12px;
+		border: 1px solid var(--color-line);
+		border-radius: 7px;
+		font-family: var(--font-mono);
+		font-size: 10.5px;
+	}
+	.int-log li {
+		display: grid;
+		grid-template-columns: 34px 1fr auto;
+		gap: 8px;
+		padding: 6px 8px;
+		border-top: 1px solid var(--color-line);
+		white-space: nowrap;
+	}
+	.int-log li:first-child {
+		border-top: 0;
+	}
+	.int-log li span:nth-child(2) {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		color: var(--color-muted);
+	}
+	.int-log li span:last-child {
+		color: var(--color-dim);
+	}
+	.int-log .ok {
+		color: var(--color-accent);
+	}
+	.int-log .cola {
+		color: var(--color-accent);
+	}
+
+	/* Automatización y pipeline: marcas de estado */
+	.aut-pasos {
+		padding: 12px;
+	}
+	.aut-pasos li {
+		position: relative;
+		display: flex;
+		gap: 10px;
+		padding-bottom: 12px;
+	}
+	.aut-pasos li:last-child {
+		padding-bottom: 0;
+	}
+	.aut-pasos li:not(:last-child)::before {
+		content: '';
+		position: absolute;
+		left: 8px;
+		top: 20px;
+		bottom: 2px;
+		width: 1px;
+		background: var(--color-line-hi);
+	}
+	.aut-pasos li.hecho:not(:last-child)::before {
+		background: color-mix(in oklab, var(--color-accent) 50%, var(--color-line-hi));
+	}
+	.aut-pasos b {
+		display: block;
+		font-weight: 600;
+	}
+	.aut-pasos span {
+		font-size: 10.5px;
+		color: var(--color-dim);
+	}
+	.aut-pasos li:not(.hecho):not(.actual) b {
+		color: var(--color-muted);
+	}
+	.aut-pasos li.actual span {
+		color: var(--color-accent);
+	}
+	.aut-pasos i,
+	.ci-etapas i {
+		position: relative;
+		flex: none;
+		width: 17px;
+		height: 17px;
+		border-radius: 50%;
+		border: 1.5px solid var(--color-line-hi);
+	}
+	.aut-pasos li.hecho i,
+	.ci-etapas li.hecho i {
+		border-color: var(--color-accent);
+		background: var(--color-accent);
+	}
+	/* Palomita dibujada con bordes (sin glifos). */
+	.aut-pasos li.hecho i::after,
+	.ci-etapas li.hecho i::after {
+		content: '';
+		position: absolute;
+		left: 5px;
+		top: 2px;
+		width: 4px;
+		height: 8px;
+		border: solid var(--color-bg);
+		border-width: 0 1.8px 1.8px 0;
+		transform: rotate(45deg);
+	}
+	.aut-pasos li.actual i,
+	.ci-etapas li.actual i {
+		border-color: var(--color-accent);
+	}
+	.aut-pasos li.actual i::after,
+	.ci-etapas li.actual i::after {
+		content: '';
+		position: absolute;
+		inset: 3.5px;
+		border-radius: 50%;
+		background: var(--color-accent);
+	}
+
+	.ci-etapas {
+		padding: 6px 12px 10px;
+	}
+	.ci-etapas li {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 7px 0;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.ci-etapas li:last-child {
+		border-bottom: 0;
+	}
+	.ci-etapas span {
+		flex: 1;
+	}
+	.ci-etapas em {
+		font-style: normal;
+		font-family: var(--font-mono);
+		font-size: 10.5px;
+		color: var(--color-dim);
+	}
+	.ci-etapas li.actual em {
+		color: var(--color-accent);
+	}
+	.ci-barra {
+		height: 3px;
+		margin: 0 12px 12px;
+		border-radius: 3px;
+		background: var(--color-line);
+		overflow: clip;
+	}
+	.ci-barra span {
+		display: block;
+		height: 100%;
+		width: 100%;
+		background: var(--color-accent);
+		transform-origin: 0 50%;
+		transform: scaleX(0.62);
+	}
+
+	/* Tienda en línea */
+	.web-grid {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 8px;
+		padding: 12px;
+	}
+	.web-prod {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		min-width: 0;
+	}
+	.web-prod i {
+		aspect-ratio: 1;
+		border: 1px solid var(--color-line);
+		border-radius: 6px;
+		background: var(--color-surface-hi);
+		margin-bottom: 4px;
+	}
+	.web-prod b {
+		font-weight: 500;
+		font-size: 11px;
+		line-height: 1.25;
+	}
+	.web-prod span {
+		font-family: var(--font-mono);
+		font-size: 11px;
+		color: var(--color-muted);
+	}
+	.web-acciones {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+		padding: 0 12px 12px;
+	}
+	.web-acciones .mq-boton {
+		margin: 0;
+	}
+	.web-wa {
+		padding: 9px;
+		border: 1px solid var(--color-line-hi);
+		border-radius: 7px;
+		font-weight: 600;
+		font-size: 13px;
+		text-align: center;
+	}
+
+	/* App móvil: un teléfono plano (esquinas grandes, isla, barra de navegación). */
+	.app {
+		border-radius: 26px;
+		padding: 10px 4px 8px;
+	}
+	.app-isla {
+		width: 64px;
+		height: 16px;
+		margin: 0 auto 10px;
+		border-radius: 99px;
+		background: var(--color-bg);
+	}
+	.app-cabeza {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: 0 12px 10px;
+	}
+	.app-cabeza span {
+		color: var(--color-dim);
+		font-size: 11px;
+	}
+	.app-cabeza b {
+		font-size: 15px;
+		font-weight: 600;
+		line-height: 1.25;
+	}
+	.app-eta {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		margin: 0 12px 4px;
+		padding: 10px 12px;
+		border: 1px solid var(--color-line);
+		border-radius: 10px;
+		background: var(--color-surface-hi);
+	}
+	.app-eta span {
+		color: var(--color-muted);
+	}
+	.app-eta b {
+		font-family: var(--font-mono);
+		font-size: 16px;
+		color: var(--color-accent);
+	}
+	.app-nav {
+		display: flex;
+		justify-content: space-around;
+		margin-top: 6px;
+		padding: 8px 12px 0;
+		border-top: 1px solid var(--color-line);
+	}
+	.app-nav i {
+		width: 16px;
+		height: 16px;
+		border: 1.4px solid var(--color-dim);
+		border-radius: 5px;
+	}
+	.app-nav i.on {
+		border-color: var(--color-accent);
+	}
+
+	/* Monitoreo */
+	.mon-cifra {
+		display: flex;
+		align-items: baseline;
+		gap: 8px;
+		padding: 12px 12px 8px;
+	}
+	.mon-cifra b {
+		font-family: var(--font-sans);
+		font-size: 22px;
+		font-weight: 600;
+	}
+	.mon-cifra span {
+		font-size: 10.5px;
+		color: var(--color-dim);
+	}
+	.mon-dias {
+		display: grid;
+		grid-template-columns: repeat(30, 1fr);
+		gap: 2px;
+		height: 26px;
+		margin-inline: 12px;
+	}
+	.mon-dias i {
+		border-radius: 1.5px;
+		background: color-mix(in oklab, var(--color-accent) 70%, var(--color-surface));
+	}
+	.mon-dias i.deg {
+		background: var(--color-line-hi);
+	}
+	.mon-eje {
+		display: flex;
+		justify-content: space-between;
+		margin: 4px 12px 0;
+		font-size: 9.5px;
+		color: var(--color-dim);
+	}
+	.mon-alerta {
+		display: flex;
+		gap: 9px;
+		margin: 12px;
+		padding: 9px 10px;
+		border: 1px solid var(--color-line-hi);
+		border-radius: 7px;
+		background: color-mix(in oklab, var(--color-ink) 8%, transparent);
+	}
+	.mon-alerta svg {
+		flex: none;
+		width: 15px;
+		height: 15px;
+		color: var(--color-ink);
+		margin-top: 1px;
+	}
+	.mon-alerta b {
+		display: block;
+		font-weight: 600;
+	}
+	.mon-alerta span {
+		font-size: 10.5px;
+		color: var(--color-muted);
+	}
+
+	/* ---------- Bucles (solo con movimiento permitido y solo en pantalla: .vivo lo pone JS) ---------- */
+	@keyframes esc-viaje {
+		from { transform: translateX(-100%); }
+		to { transform: translateX(0); }
+	}
+	@keyframes esc-latido {
+		50% { opacity: 0.35; }
+	}
+	@media all /* sin-preferencia */ {
+		.int-viaje {
+			animation-name: esc-viaje;
+			animation-duration: 1.6s;
+			animation-timing-function: var(--ease-in-out);
+			animation-iteration-count: infinite;
+			animation-play-state: paused;
+		}
+		.int-viaje--2 {
+			animation-delay: 0.8s;
+		}
+		.mq-punto--vivo {
+			animation-name: esc-latido;
+			animation-duration: 2s;
+			animation-timing-function: ease;
+			animation-iteration-count: infinite;
+			animation-play-state: paused;
+		}
+		.esc.vivo .int-viaje,
+		.esc.vivo .mq-punto--vivo {
+			animation-play-state: running;
+		}
+	}
+
+	/* ---------- Escritorio: pista anclada ---------- */
+	@media (min-width: 768px) and (min-height: 620px) /* sin-preferencia */ {
+		.esc-alto {
+			height: calc(100svh + 2400px);
+			view-timeline-name: --esc;
+		}
+		.esc-vista {
+			position: sticky;
+			top: 0;
+			height: 100svh;
+			padding-block: 0;
+			overflow: clip;
+			/* Escenario 3D: un solo punto de fuga para toda la pista. */
+			perspective: 1600px;
+			perspective-origin: 50% 45%;
+		}
+		/* La profundidad atraviesa pista → fila → maqueta hasta .esc-giro (nada intermedio aplana). */
+		.esc-pista,
+		.esc-items,
+		.esc-item {
+			transform-style: preserve-3d;
+		}
+		.esc-pista {
+			display: flex;
+			align-items: stretch;
+			width: max-content;
+			height: 100%;
+			padding-right: 6vw;
+			will-change: transform;
+		}
+		.esc-cabeza {
+			align-self: center;
+			width: min(36vw, 30rem);
+			max-width: none;
+			padding-right: 0;
+			margin-right: 10vw;
+		}
+		.esc-hint-escritorio {
+			display: inline;
+		}
+		.esc-hint-movil {
+			display: none;
+		}
+		.esc-items {
+			gap: clamp(56px, 7vw, 120px);
+			height: 100%;
+			margin: 0;
+			padding: 0;
+			overflow: visible;
+			scroll-snap-type: none;
+		}
+		.esc-item {
+			width: var(--w);
+		}
+		.esc-arriba {
+			align-self: flex-start;
+			margin-top: var(--y);
+		}
+		.esc-abajo {
+			align-self: flex-end;
+			margin-bottom: var(--y);
+		}
+		.esc-progreso {
+			display: block;
+			position: absolute;
+			left: max(24px, calc((100vw - 1120px) / 2 + 24px));
+			bottom: 32px;
+			width: 140px;
+			height: 2px;
+			background: var(--color-line);
+		}
+		.esc-progreso span {
+			display: block;
+			height: 100%;
+			background: var(--color-accent);
+			transform-origin: 0 50%;
+			transform: scaleX(0);
+		}
+
+		/* Sin animation-timeline y sin JS (o si Motion no llegó): de vuelta a la fila nativa. */
+		@supports not (animation-timeline: view()) {
+			:global(html:not(.js)) .esc-alto,
+			:global(html.sin-animar) .esc-alto {
+				height: auto;
+			}
+			:global(html:not(.js)) .esc-vista,
+			:global(html.sin-animar) .esc-vista {
+				position: static;
+				height: auto;
+				padding-block: clamp(64px, 9vw, 120px);
+			}
+			:global(html:not(.js)) .esc-pista,
+			:global(html.sin-animar) .esc-pista {
+				display: block;
+				width: auto;
+				height: auto;
+				padding-right: 0;
+				transform: none !important;
+			}
+			:global(html:not(.js)) .esc-cabeza,
+			:global(html.sin-animar) .esc-cabeza {
+				width: auto;
+				max-width: 42rem;
+				margin-right: 0;
+			}
+			:global(html:not(.js)) .esc-items,
+			:global(html.sin-animar) .esc-items {
+				height: auto;
+				margin-top: 2.5rem;
+				padding: 4px max(24px, calc((100vw - 1120px) / 2 + 24px)) 20px;
+				overflow-x: auto;
+				scroll-snap-type: x mandatory;
+			}
+			:global(html:not(.js)) .esc-item,
+			:global(html.sin-animar) .esc-item {
+				margin: 0;
+				align-self: flex-start;
+				transform: none !important;
+			}
+			:global(html:not(.js)) .esc-progreso,
+			:global(html.sin-animar) .esc-progreso,
+			:global(html:not(.js)) .esc-hint-escritorio,
+			:global(html.sin-animar) .esc-hint-escritorio {
+				display: none;
+			}
+			:global(html:not(.js)) .esc-hint-movil,
+			:global(html.sin-animar) .esc-hint-movil {
+				display: inline;
+			}
+		}
+
+		/* Ruta CSS: todo cuelga de la línea de tiempo --esc. Longhands en una regla y
+		   duración/timeline/rango en otra (el minificador fundiría el atajo y Chrome lo descartaría). */
+		@supports (animation-timeline: view()) {
+			.esc-pista {
+				animation-name: esc-pista;
+				animation-timing-function: linear;
+				animation-fill-mode: both;
+			}
+			.esc-capa {
+				animation-name: esc-capa;
+				animation-timing-function: linear;
+				animation-fill-mode: both;
+			}
+			.esc-progreso span {
+				animation-name: esc-progreso;
+				animation-timing-function: linear;
+				animation-fill-mode: both;
+			}
+			:where(.esc-pista, .esc-capa, .esc-progreso span) {
+				animation-duration: auto;
+				animation-timeline: --esc;
+				animation-range: contain 0% contain 100%;
+			}
+			/* Giro de cada maqueta sobre la misma línea de tiempo. El tramo de cada una (de que asoma por la
+			   derecha a que sale por la izquierda) lo mide el script una vez por tamaño: --g0 / --g1. */
+			.esc-giro.medido {
+				animation-name: esc-giro;
+				animation-timing-function: linear;
+				animation-fill-mode: both;
+			}
+			:where(.esc-giro.medido) {
+				animation-duration: auto;
+				animation-timeline: --esc;
+				animation-range: contain var(--g0) contain var(--g1);
+			}
+		}
+	}
+
+	/* Cifras que cuentan desde 0 (las pone el script). Fantasma invisible con el valor final en la misma
+	   celda: el ancho queda reservado y nada se mueve mientras cuenta. */
+	.mq :global(.cuenta) {
+		display: inline-grid;
+		font-variant-numeric: tabular-nums;
+	}
+	.mq :global(.cuenta > span) {
+		grid-area: 1 / 1;
+	}
+	.mq :global(.cuenta-fantasma) {
+		visibility: hidden;
+	}
+	.pos-total :global(.cuenta-vivo) {
+		justify-self: end;
+	}
+
+	@keyframes esc-pista {
+		from { transform: translateX(0); }
+		to { transform: translateX(calc(-100% + 100vw)); }
+	}
+	@keyframes esc-capa {
+		from { transform: translateX(0); }
+		to { transform: translateX(var(--p)); }
+	}
+	/* Entra girada hacia el centro y hundida, queda de frente al centro y sale girando al otro lado. */
+	@keyframes esc-giro {
+		0% { transform: translateZ(-90px) rotateY(10deg); }
+		50% { transform: translateZ(0) rotateY(0deg); }
+		100% { transform: translateZ(-50px) rotateY(-6deg); }
+	}
+	@keyframes esc-progreso {
+		from { transform: scaleX(0); }
+		to { transform: scaleX(1); }
+	}
+</style>
+
+<script>
+	import { scroll, animate, inView } from 'motion';
+	import { movimientoReducido } from '../data/movimiento';
+
+	const seccion = document.querySelector<HTMLElement>('.esc');
+	if (seccion) {
+		const alto = seccion.querySelector<HTMLElement>('.esc-alto')!;
+		const vista = seccion.querySelector<HTMLElement>('.esc-vista')!;
+		const pista = seccion.querySelector<HTMLElement>('.esc-pista')!;
+		const capas = [...seccion.querySelectorAll<HTMLElement>('.esc-capa')];
+		const progreso = seccion.querySelector<HTMLElement>('.esc-progreso span')!;
+
+		// Cifras clave que cuentan desde 0 una sola vez cuando su maqueta entra en pantalla. El HTML trae
+		// el valor final (sin JS o con .sin-animar se ve tal cual).
+		if (!document.documentElement.classList.contains('sin-animar') && !movimientoReducido()) {
+			const easeOut = [0.23, 1, 0.32, 1] as const;
+			seccion.querySelectorAll<HTMLElement>('.esc-item').forEach((fig) => {
+				const cifras = [...fig.querySelectorAll<HTMLElement>('[data-cuenta]')].flatMap((el) => {
+					const final = el.textContent ?? '';
+					const m = final.match(/^(\D*)([\d,]+(?:\.(\d+))?)(.*)$/);
+					if (!m) return [];
+					const meta = parseFloat(m[2].replace(/,/g, ''));
+					const fmt = new Intl.NumberFormat('en-US', {
+						minimumFractionDigits: m[3]?.length ?? 0,
+						maximumFractionDigits: m[3]?.length ?? 0
+					});
+					const fantasma = document.createElement('span');
+					fantasma.className = 'cuenta-fantasma';
+					fantasma.textContent = final;
+					const vivo = document.createElement('span');
+					vivo.className = 'cuenta-vivo';
+					const pintar = (v: number) => (vivo.textContent = `${m[1]}${fmt.format(v)}${m[4]}`);
+					pintar(0);
+					el.replaceChildren(fantasma, vivo);
+					el.classList.add('cuenta');
+					return [{ vivo, meta, final, pintar }];
+				});
+				if (!cifras.length) return;
+				const detener = inView(
+					fig,
+					() => {
+						detener();
+						cifras.forEach((c, i) => {
+							animate(0, c.meta, {
+								duration: 0.9,
+								ease: easeOut,
+								delay: 0.15 + i * 0.08,
+								onUpdate: c.pintar,
+								onComplete: () => (c.vivo.textContent = c.final)
+							});
+						});
+					},
+					{ amount: 0.5 }
+				);
+			});
+		}
+
+		// Los bucles (paquete en la integración, latido del monitor) solo corren con la sección en pantalla.
+		new IntersectionObserver(([e]) => seccion.classList.toggle('vivo', e.isIntersecting)).observe(alto);
+
+		// Giro 3D: cada maqueta necesita su tramo de la línea de tiempo --esc. En x0 (posición dentro de la
+		// pista), la pantalla la ve en x0 - t·(D - p): D = recorrido de la pista, p = su paralaje propio.
+		// Asoma por la derecha cuando eso vale W y sale por la izquierda cuando x0 + w - t·(D - p) = 0.
+		if (CSS.supports('animation-timeline: view()')) {
+			const escritorio = window.matchMedia('(min-width: 768px) and (min-height: 620px)');
+			const figuras = [...seccion.querySelectorAll<HTMLElement>('.esc-item')];
+			const medirGiro = () => {
+				const W = window.innerWidth;
+				const D = pista.offsetWidth - W;
+				figuras.forEach((fig) => {
+					const giro = fig.querySelector<HTMLElement>('.esc-giro');
+					if (!giro) return;
+					if (!escritorio.matches || D <= 0) {
+						giro.classList.remove('medido');
+						return;
+					}
+					const p = ((parseFloat(fig.style.getPropertyValue('--p')) || 0) * W) / 100;
+					const k = D - p;
+					const t0 = (fig.offsetLeft - W) / k;
+					const t1 = (fig.offsetLeft + fig.offsetWidth) / k;
+					giro.style.setProperty('--g0', `${(t0 * 100).toFixed(2)}%`);
+					giro.style.setProperty('--g1', `${(t1 * 100).toFixed(2)}%`);
+					giro.classList.add('medido');
+				});
+			};
+			medirGiro();
+			escritorio.addEventListener('change', medirGiro);
+			let esperaGiro = 0;
+			window.addEventListener('resize', () => {
+				window.clearTimeout(esperaGiro);
+				esperaGiro = window.setTimeout(medirGiro, 150);
+			});
+			// Las fuentes cambian el ancho de la cabecera: volver a medir cuando terminen de cargar.
+			document.fonts?.ready.then(medirGiro);
+		}
+
+		// Respaldo con Motion donde no hay animation-timeline. Una sola medición por montaje
+		// (al cargar y al cambiar de tamaño), nunca por cuadro.
+		if (!CSS.supports('animation-timeline: view()')) {
+			const mq = window.matchMedia('(min-width: 768px) and (min-height: 620px)');
+			let limpiar: Array<() => void> = [];
+
+			const montar = () => {
+				limpiar.forEach((f) => f());
+				limpiar = [];
+				if (!mq.matches || document.documentElement.classList.contains('sin-animar')) return;
+
+				const recorrido = pista.scrollWidth - vista.clientWidth;
+				const vw = window.innerWidth / 100;
+				const ligar = (el: HTMLElement, transform: string[]) => {
+					const anim = animate(el, { transform }, { ease: 'linear' });
+					const quitar = scroll(anim, { target: alto, offset: ['start start', 'end end'] });
+					limpiar.push(() => {
+						quitar();
+						anim.cancel();
+						el.style.transform = '';
+					});
+				};
+
+				ligar(pista, ['translateX(0px)', `translateX(${-recorrido}px)`]);
+				capas.forEach((el) => {
+					const p = parseFloat(el.style.getPropertyValue('--p')) || 0;
+					ligar(el, ['translateX(0px)', `translateX(${p * vw}px)`]);
+				});
+				ligar(progreso, ['scaleX(0)', 'scaleX(1)']);
+			};
+
+			montar();
+			mq.addEventListener('change', montar);
+			let espera = 0;
+			window.addEventListener('resize', () => {
+				window.clearTimeout(espera);
+				espera = window.setTimeout(montar, 150);
+			});
+		}
+	}
+</script>
