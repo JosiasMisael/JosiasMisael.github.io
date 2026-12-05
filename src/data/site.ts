@@ -2,12 +2,10 @@
 
 export const sitio = {
 	nombre: 'Josías Tacám',
-	nombreCompleto: 'Josías Misael Tacám Ajpacajá',
 	lugar: 'Guatemala',
 	titulo: 'Josías Tacám · Su aliado para hacer crecer su negocio con software a la medida',
 	descripcion:
 		'Aliado estratégico para hacer crecer su negocio en Guatemala: entiendo sus metas y construyo la tecnología a la medida que lo lleva ahí (sistemas, sitios web, tiendas en línea, apps e integraciones), y seguimos midiendo y mejorando juntos.',
-	credencial: 'Ingeniero colegiado activo · CIG 24011',
 	experiencia: 'Más de 5 años de experiencia',
 	correo: 'josiasmisaelsb@gmail.com',
 	telefono: '+502 4572 9085',
